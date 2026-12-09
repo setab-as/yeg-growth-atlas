@@ -1,0 +1,47 @@
+{
+  "run": "2026-12-08",
+  "years": "2019\u20132024",
+  "n": 85110,
+  "within_m": 50,
+  "share_within": 0.969,
+  "pass_mark": 0.9,
+  "passed": true,
+  "by_method": [
+    {
+      "method": "address",
+      "n": 78408,
+      "share_within": 0.9832,
+      "median_m": 0.4686
+    },
+    {
+      "method": "legal",
+      "n": 5166,
+      "share_within": 0.9326,
+      "median_m": 2.5419
+    },
+    {
+      "method": "near_house",
+      "n": 1117,
+      "share_within": 0.3984,
+      "median_m": 69.1065
+    },
+    {
+      "method": "neighbourhood",
+      "n": 115,
+      "share_within": 0.0,
+      "median_m": 676.2903
+    },
+    {
+      "method": "none",
+      "n": 3,
+      "share_within": 0.0,
+      "median_m": NaN
+    },
+    {
+      "method": "plan",
+      "n": 301,
+      "share_within": 0.392,
+      "median_m": 60.1781
+    }
+  ]
+}

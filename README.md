@@ -12,7 +12,7 @@ The end result will be an ArcGIS Online map: a hexagon heat map with a time slid
 
 These numbers are measured, not causal. They show where growth and tax value are, not that the LRT caused them. A causal study is a possible later step; if I do it, I'll pre-register the rules before looking at the results, as I did in my last project.
 
-**Status:** M2 done. I've split the city into 7,795 hexagons, each tagged with its distance to the nearest open station, Valley Line Southeast stop and Valley Line West stop. Next is M3: placing the building permits that have no coordinates. My full plan is in [`docs/PLAN.md`](docs/PLAN.md).
+**Status:** M3 done. About half of the building permits from 2025–2026 had no coordinates, so I wrote an address matcher that places them using the City's assessment records. Before running it I fixed the test rules: it had to put at least 90% of test permits within 50 m of their real location. On the 2019–2024 test set it scored 96.9%. Next is M4: value, tax and new homes per hectare. My full plan is in [`docs/PLAN.md`](docs/PLAN.md).
 
 ## Roadmap
 
@@ -21,8 +21,8 @@ These numbers are measured, not causal. They show where growth and tax value are
 | M0 | Plan and repo set-up | Done |
 | M1 | Download the City data | Done (see [`docs/DATA.md`](docs/DATA.md)) |
 | M2 | Geography: hexagons and station rings | Done |
-| M3 | Address matcher for building permits | Next |
-| M4 | Measures: value, tax and new homes per hectare | Not started |
+| M3 | Address matcher for building permits | Done: 96.9% within 50 m on the test set |
+| M4 | Measures: value, tax and new homes per hectare | Next |
 | M5 | Valley Line West baseline | Not started |
 | M6 | ArcGIS Online map + Dashboard/StoryMap | Not started |
 | M7 | Write-up | Not started |
@@ -39,6 +39,7 @@ python scripts/pull.py                # City open data -> data/raw (about 1.3 GB
 python scripts/pull_extra.py          # OpenStreetMap stations + City Valley Line West map
 python scripts/inventory.py           # writes docs/DATA.md
 python scripts/build_geography.py     # data/processed/geography.gpkg
+python scripts/geocode_permits.py fill   # places permits with no coordinates
 ```
 
 ## Data

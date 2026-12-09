@@ -24,6 +24,7 @@ NOTES = [
     "- Development permits roughly halve from 2019 (≈13k → ≈6–7k a year). Likely a change in what the City records or publishes, not a real drop; check before using counts across 2018/2019.",
     "- LRT routes / tracks (3 rows) cover Capital, Metro and Valley Line SE only. The City stop table has 54 platform points (2 per station) and lacks NAIT/Blatchford Market, Blatchford Gate and all of Valley Line West. Those come from OpenStreetMap and the City's VLW project map (KML) via `scripts/pull_extra.py`.",
     "- CSV headers are display names; read through `opendata.read_raw` (snake_case).",
+    "- Building permits record demolitions as negative `units_added`. Removals fall from ~−500/yr (2009–2018) to ~−35 to −200/yr (2019–2024): with the development-permit drop, this points to a change in how permits were recorded in 2019.",
 ]
 
 

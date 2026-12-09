@@ -57,6 +57,12 @@ Station opening dates and VLW stop locations aren't in the open data: `docs/STAT
   - **Test set:** building permits 2019–2024, run **once** after tuning. Pass = **≥ 90% within 50 m** (all methods counted; a permit with no match counts as a miss). The result is reported whatever it is. If it fails, fixes are allowed but the first result stays in this file.
   - Known bias: permits that have coordinates were geocodable by the City, so they are easier than the ones without. So also report, for the permits *missing* coordinates, the share of units placed by each method; methods 4–5 are the weak ones.
 - Report the building-permit match rate by year and by ring, and check that misses aren't concentrated near stations.
+- **Geocoder result (M3, 2026-12-08):**
+  - Tuning set 2009–2018: 96.3% within 50 m (n = 125,293). No rules were changed after this run.
+  - **Test set 2019–2024, first and only run: 96.9% within 50 m (n = 85,110). Passed** (pass mark 90%). Exact-address matches: 98.3% within 50 m, median error 0.5 m. Legal description: 93.3%, median 2.5 m. Nearest house on same street: median 69 m. Same plan: median 60 m. Neighbourhood centroid: median 676 m. Raw result: `docs/geocoder_test.json`.
+  - Permits missing coordinates (17,865 permits, 34,267 units): 88.3% of units placed by exact address, 7.1% by legal description, 4.0% by nearest house, 0.5% by plan, 0.1% by neighbourhood centroid; 10 permits (0 units) unplaced. So only 0.6% of those units sit on a weak placement (methods 4–5). In 2026, weak placements are 3% of all units.
+  - Output: `data/processed/building_permits_located.parquet`, with `loc_method` = city / address / legal / near_house / plan / neighbourhood / none.
+- **Demolitions:** permits record removed units as negative `units_added` (4,527 permits, −6,473 units, mostly "(99) Demolition"). Report gross and net units. Removals drop from about −400 to −670 a year (2009–2018) to −35 to −200 (2019–2024), the same year development permits halve, so the City's permit recording likely changed in 2019. Net units across 2018/2019 need that caveat.
 - Units per hex per year; share of citywide new units within each ring, by year and line; compare with ring's share of land and of 2012 dwellings.
 
 **VLW baseline**
@@ -94,7 +100,7 @@ Station opening dates and VLW stop locations aren't in the open data: `docs/STAT
 | M0 (done) | Plan approved; repo set up | This plan approved; GitHub repo created; first commit |
 | M1 (done) | Data pull | `scripts/pull.py` caches every dataset with pull date; row counts per year in `docs/DATA.md`; `STATIONS.md` and tax-rate CSV with sources |
 | M2 (done) | Geography | H3 grid clipped to city, rings, station/line attributes; tests |
-| M3 | Geocoder | Address normaliser + matcher; accuracy on development permits meets the pre-set threshold; building-permit match rate by year/ring |
+| M3 (done) | Geocoder | Address normaliser + matcher; accuracy on development permits meets the pre-set threshold; building-permit match rate by year/ring |
 | M4 | Measures | Value/tax per ha by hex-year; units by hex-year; ring shares by year/line; tests with small synthetic tables |
 | M5 | VLW baseline | Dated CSV + GeoJSON + write-up section |
 | M6 | Map | ArcGIS Online map + Dashboard/StoryMap, captions with caveats |
