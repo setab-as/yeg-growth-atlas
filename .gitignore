@@ -1,0 +1,29 @@
+# Assistant files: local only
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+
+# Data and outputs
+data/raw/
+data/processed/
+outputs/
+*.shp
+*.shx
+*.dbf
+*.prj
+*.cpg
+*.gdb/
+*.gpkg
+*.xlsx
+*.parquet
+*.geojson
+*.csv
+!data/reference/*.csv
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/

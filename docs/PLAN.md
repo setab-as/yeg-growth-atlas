@@ -1,0 +1,123 @@
+# Plan: Edmonton growth and tax-per-hectare atlas, with the LRT on top
+
+Status: **approved direction 2026-12-08** (descriptive atlas; the causal study is an optional appendix, §9).
+
+## 1. What this project measures
+
+Three measured (not causal) questions, all from free City of Edmonton open data:
+
+1. **Tax value per hectare, 2012–2026.** How much assessed value, and property tax, each part of the city produces per hectare, and how that changed. Assessment is the actual tax base, so here it is the true quantity, not a stand-in for sale prices.
+2. **Where new housing went, 2009–2026.** Each year, the share of the city's new dwelling units within 400 / 800 m of an LRT station, compared with those areas' share of land and of existing homes. By line, and before/after each opening.
+3. **Valley Line West baseline, 2026.** A dated snapshot of the VLW corridor before it opens: dwellings, new units per year, value and tax per hectare, permits in the pipeline. Anyone can compare against it after opening.
+
+Context: the City Plan targets 50% of new units from infill (interim 32% at a 1.25M population). The City's own 2025 net-new-dwellings report puts infill at 43% of growth that year and says nodes and corridors need a bigger share. This project adds what that report doesn't: **LRT station areas specifically, parcel-level, as a yearly series, on a public map.**
+
+What it never claims: that the LRT *caused* any of it, or that high tax per hectare means an area is "profitable" (servicing costs aren't measured).
+
+## 2. Data (checked live on data.edmonton.ca, 2026-12-08)
+
+| Dataset | Socrata id | Years | Grain | Use |
+|---|---|---|---|---|
+| Property Assessment (Historical) | `qi6a-xuwt` | 2012–2025 (337k → 432k rows/yr) | account, lat/lon, lot size, zoning, tax class | value per ha; address points for geocoding |
+| Property Assessment (Current Year) | `q7d6-ambg` | 2026 | account, lat/lon | latest year, VLW baseline |
+| General Building Permits | `24uj-dj8v` | 2009–2026 | permit; address + neighbourhood, **no lat/lon** | `units_added` → new housing |
+| Development Permits | `2ccn-pwtu` | 2015-01 → now (122k) | permit, lat/lon, address | pipeline; **also the labelled set for testing the geocoder** |
+| Land Parcels (Point) | `dm3i-bp8w` | current | parcel | extra address points |
+| LRT Stations and Stops | `fhxi-cnhe` | current, 54 stops | point | station rings |
+| LRT Routes / Tracks | `rpjw-4jft` / `8r95-rjy4` | current | line | map |
+| City boundary, neighbourhoods | (find ids in M1) | current | polygon | hex clipping, labels |
+| Historical tax rates | edmonton.ca PDFs (`COE_Historical_Tax_Rates.pdf`, yearly rate bylaws) | 2012–2026 | rate per tax class | assessed value → tax dollars |
+
+Station opening dates and VLW stop locations aren't in the open data: `docs/STATIONS.md`, one row per stop, a source link per date. If VLW stops aren't in `fhxi-cnhe`, take them from the City's VLW project maps.
+
+## 3. Method
+
+**Geography**
+- Work in EPSG:3400 (NAD83 / Alberta 10-TM Forest) for distances and areas; EPSG:4326 only for export.
+- H3 hexagons, resolution 9 (~0.1 km², ~170 m edge), clipped to the city boundary. Each hex gets: distance to nearest station, ring (0–400, 400–800, 800–1600, > 1600 m), nearest line, neighbourhood.
+- **Per hectare** = per hectare of hex land area (gross). Gross is simple and comparable across years; note that it includes roads and parks.
+
+**Value and tax per hectare**
+- Sum assessed value by hex and year (all accounts, so condo units add up correctly).
+- Tax = assessed value × that year's municipal rate for the account's tax class (handle mixed-class accounts with `tax_class_pct_*`). Report municipal tax only; the provincial education levy separately if easy.
+- Exempt / non-taxable accounts: keep them in a separate layer, excluded from tax.
+- Real terms: also report values in 2026 dollars (Alberta CPI) so the 2015–2022 flat period reads correctly.
+
+**New housing**
+- Geocode building permits by address to assessment / parcel address points: normalise (`10821 - 150 STREET NW` vs `10821 150 ST NW`), exact match, then fuzzy within the same neighbourhood.
+- **Test the geocoder without hand labels:** development permits have both an address and coordinates. Geocode their addresses blind, compare to their real coordinates, report % within 50 m. Fix the threshold for "good enough" (e.g. ≥ 90% within 50 m) before running it.
+- Report the building-permit match rate by year and by ring, and check that misses aren't concentrated near stations.
+- Units per hex per year; share of citywide new units within each ring, by year and line; compare with ring's share of land and of 2012 dwellings.
+
+**VLW baseline**
+- Corridor = 800 m around VLW stops. 2026 snapshot: accounts, residential units (from assessment), value and tax per ha, units added 2009–2026 by year, development permits approved but not built. Saved as a dated CSV + GeoJSON and a section of the write-up.
+
+## 4. Outputs
+
+- **ArcGIS Online web map**
+  - Hex layer: tax per hectare (2026, and change 2012→2026), sequential ramp; optional 3D extrusion.
+  - Hex layer: new units per hectare, time slider by year 2009–2026.
+  - LRT: Capital and Metro (solid), VLSE (solid, "opened Nov 2023"), VLW (dashed, "under construction"); stations with 400 / 800 m rings.
+  - VLW corridor baseline layer with pop-ups.
+  - Every pop-up and caption: "measured, not caused".
+- **Dashboard or StoryMap**: map + the yearly "share of new units near LRT" chart + City Plan target line + VLW baseline numbers.
+- `docs/WRITEUP.md`: what was measured, method, geocoder accuracy, limits.
+- Repo: tested package, reproducible pull → build → export.
+
+## 5. Risks and handling
+
+| Risk | Handling |
+|---|---|
+| Building permits have no coordinates | Address geocoder, tested on development permits; match rate reported by year/ring |
+| Lot size missing or odd for condos | Aggregate to hexes, divide by hex area, not lot size |
+| Tax class changes / mixed-use accounts | Use per-class percentages; unit test the split |
+| Tax rates only in PDFs | Small hand-typed CSV from the City's published rate table, with source and page; checked against one real tax bill example from the City's tax breakdown page |
+| Permit ≠ completed unit | Report as "units permitted"; cross-check with new accounts appearing in later assessment years |
+| Data revisions (datasets update daily) | Save each pull with its date; the write-up cites the pull date |
+| Hex edge effects / small numbers | Mask hexes with < 3 permits in the units layer; show counts in pop-ups |
+| Gross vs net land area | Stated in captions; net (parcels only) as a robustness number if parcel polygons are available |
+
+## 6. Milestones
+
+| # | Step | Done when |
+|---|---|---|
+| M0 | Plan approved; repo set up | This plan approved; GitHub repo created; first commit |
+| M1 | Data pull | `scripts/pull.py` caches every dataset with pull date; row counts per year in `docs/DATA.md`; `STATIONS.md` and tax-rate CSV with sources |
+| M2 | Geography | H3 grid clipped to city, rings, station/line attributes; tests |
+| M3 | Geocoder | Address normaliser + matcher; accuracy on development permits meets the pre-set threshold; building-permit match rate by year/ring |
+| M4 | Measures | Value/tax per ha by hex-year; units by hex-year; ring shares by year/line; tests with small synthetic tables |
+| M5 | VLW baseline | Dated CSV + GeoJSON + write-up section |
+| M6 | Map | ArcGIS Online map + Dashboard/StoryMap, captions with caveats |
+| M7 | Write-up | `WRITEUP.md`, README status, links |
+
+## 7. Repo layout
+
+```
+yeg-growth-atlas/
+  pyproject.toml          # package yeg_growth_atlas, Python ≥3.11
+  README.md
+  docs/  PLAN.md  DATA.md  STATIONS.md  PRIOR_WORK.md  WRITEUP.md
+  data/reference/         # small hand-typed CSVs that ARE committed: tax_rates.csv, stations.csv
+  src/yeg_growth_atlas/
+    opendata.py           # SODA pulls with paging + caching (network)
+    addresses.py          # address normalisation (pure)
+    geocode.py            # matching permits to address points (pure, given tables)
+    hexes.py              # H3 grid, rings, distances (pure)
+    measures.py           # value/tax per ha, unit counts, ring shares (pure)
+    baseline.py           # VLW corridor snapshot
+    export.py             # GeoJSON/CSV for ArcGIS Online
+  scripts/                # pull.py, build.py, export.py: thin CLIs
+  tests/                  # offline, synthetic tables
+  data/raw  data/processed  outputs/   # gitignored
+```
+
+Stack: pandas, geopandas, shapely, pyproj, h3, rapidfuzz, requests, pytest. ArcGIS Online by upload (GeoJSON / CSV); `arcgis` Python API only if publishing is repeated often.
+
+## 8. Prior work to check (fill `PRIOR_WORK.md` in M1)
+
+- City of Edmonton: annual net-new-dwellings / growth monitoring reports; property assessment heat map (total values, not per hectare); historical tax rates.
+- Tax-per-acre "value per acre" studies elsewhere (Urban3 and similar). No Edmonton per-hectare study found in a first search; check again.
+
+## 9. Optional appendix: causal study
+
+Kept from the earlier draft, only if the atlas is done and there's time: event study of units near Valley Line SE stops vs future VLW stops, pre-registered in `docs/PREREG.md` before looking at post-2015 data near VLSE, with randomization inference over placebo station sets. Until then, the atlas reports VLSE-area numbers descriptively and says so.
