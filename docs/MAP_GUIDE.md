@@ -6,6 +6,7 @@ Everything the map needs is in one file, `outputs/yeg_growth_atlas.gpkg` (about 
 python scripts/build_measures.py
 python scripts/vlw_baseline.py
 python scripts/export_arcgis.py
+python scripts/make_charts.py   # StoryMap chart images in outputs/charts/
 ```
 
 In ArcGIS Pro: **Catalog → Add Folder Connection** to the `outputs` folder, expand the GeoPackage, and drag layers onto the map. Pro reads GeoPackage directly. To edit or share, first run **Feature Class to Geodatabase** into the project's .gdb.
@@ -126,7 +127,13 @@ Pro → ArcGIS Online → StoryMap. The data never needs to go through GitHub.
 | 6. Valley Line West before it opens | Stop-by-stop baseline, pipeline projects | Map 4 + table from `docs/VLW_BASELINE.md` |
 | 7. Limits and sources | Caveats below, data sources, link to the GitHub repo | Text |
 
-For charts, insert images (I can make PNG charts from the CSVs). Or build a chart in Pro (right-click layer → Create Chart) and screenshot it.
+For charts, insert the images from `outputs/charts/` (made by `scripts/make_charts.py`):
+- `1_new_homes_near_lines.png`: section 5
+- `2_city_value_over_time.png`: section 3
+- `3_vlw_stops.png`: section 6
+- `4_city_units_by_year.png`: section 4
+
+You can also build a chart in Pro (right-click layer → Create Chart) and screenshot it.
 
 ## Caveats to put on the map
 

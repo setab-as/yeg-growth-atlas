@@ -6,7 +6,7 @@ Edmonton has spent billions on LRT lines, and the City Plan wants half of new ho
 
 - **Tax value per hectare, 2012–2026.** How much assessed value and property tax each part of the city produces for its land, and how that has changed.
 - **Where new housing went, 2009–2026.** What share of the city's new homes were permitted within 400 m and 800 m of an LRT station, year by year and line by line.
-- **A Valley Line West baseline.** A dated snapshot of the corridor from downtown to Lewis Farms before the line opens (expected 2028), so anyone can compare against it afterwards.
+- **A Valley Line West baseline.** A dated snapshot of the corridor from downtown to Lewis Farms before the line opens (construction due to finish in 2028, then testing), so anyone can compare against it afterwards.
 
 The end result will be an ArcGIS Online map: a hexagon heat map with a time slider, the LRT lines on top (Valley Line West shown as under construction), and rings around every station.
 
@@ -33,7 +33,7 @@ I work on Windows / PowerShell. I keep the virtual environment on a short path b
 
 ```powershell
 python -m venv C:\venvs\yga; C:\venvs\yga\Scripts\Activate.ps1
-pip install -e ".[geo,dev]"
+pip install -e ".[geo,charts,dev]"
 pytest                                # offline unit tests
 python scripts/pull.py                # City open data -> data/raw (about 1.3 GB)
 python scripts/pull_extra.py          # OpenStreetMap stations + City Valley Line West map
@@ -43,6 +43,7 @@ python scripts/geocode_permits.py fill   # places permits with no coordinates
 python scripts/build_measures.py      # value, tax and new homes by hexagon and year
 python scripts/vlw_baseline.py        # dated Valley Line West snapshot
 python scripts/export_arcgis.py       # outputs/yeg_growth_atlas.gpkg for ArcGIS Pro
+python scripts/make_charts.py         # outputs/charts/*.png for the StoryMap
 ```
 
 ## Data

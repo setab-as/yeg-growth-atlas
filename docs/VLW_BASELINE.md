@@ -1,6 +1,6 @@
 # Valley Line West baseline (snapshot of 2026-12-08)
 
-Valley Line West is under construction and expected to open around 2028 (date not yet checked against a primary source; see `STATIONS.md`). This page records what the corridor looks like **before** it opens, so anyone can compare against it later. It describes. It doesn't predict or claim cause.
+Valley Line West is under construction. Construction began in 2021 and the City expects it to be complete in 2028, followed by testing before the line opens (see `STATIONS.md`). This page records what the corridor looks like **before** it opens, so anyone can compare against it later. It describes. It doesn't predict or claim cause.
 
 Rebuild with `python scripts/vlw_baseline.py` (after `build_measures.py`). Files, all dated with the data pull:
 

@@ -32,7 +32,15 @@ Checked against the source text on 2026-12-08:
   - A closed U of A residence licensed to the Edmonton Police Service for tactical training was ruled **taxable**.
   - The court held that the "educational purposes" in s.362(1)(d) must be the university's own. A third party's use of university land doesn't qualify.
   - For the atlas: not all land the U of A owns is exempt, so zoning-based flags like `likely_exempt_share_2023` are approximate.
-- Not yet checked: Community Organization Property Tax Exemption Regulation, Alta Reg 281/1998; Alberta Municipal Affairs property tax exemptions guide (2005).
+- **Alberta Municipal Affairs, *A Guide to Property Tax Exemptions in Alberta* (2005)** (open.alberta.ca, read 2026-12-08):
+  - Post-secondary property is exempt when owned or leased by the institution, except student dormitories.
+  - Crown hospitals and non-profit hospitals are exempt; private hospitals are taxable.
+  - The Province pays grants in place of tax for its property, and the federal government under the *Payment in Lieu of Taxes Act*.
+  - It is from 2005, so the MGA text above takes precedence where they differ.
+- **Community Organization Property Tax Exemption Regulation, Alta Reg 281/1998** (King's Printer consolidation current to 2026-01-01, read 2026-12-08):
+  - Sets the tests for non-profit exemptions under MGA s.362(1)(n): who holds the property, whether its use is restricted, and liquor or gaming licences.
+  - s.18: retail space inside an exempt non-profit facility is exempt only if the non-profit runs it and uses the income for the facility.
+  - For the atlas: non-profit exemptions are scattered and can't be flagged from zoning, which is another reason the computed tax runs above the City's actual levy.
 
 ## Value per acre / tax per hectare
 
