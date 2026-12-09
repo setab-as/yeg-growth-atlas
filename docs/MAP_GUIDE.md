@@ -78,7 +78,7 @@ Assessment years run 2012–2026 (year N values the property on July 1 of N−1)
 Copy these into the map description or pop-ups:
 
 - **Measured, not caused.** These numbers show where value and new homes are. They don't show that the LRT caused them.
-- **Tax per hectare uses full rates.** The open data includes tax-exempt property (hospitals, universities, government). City-wide, the computed tax is 12–13% above what the City actually levied in 2020 and 2021. Areas like the University of Alberta look higher than they really pay. See `likely_exempt_share_2023`.
+- **Tax per hectare uses full rates.** The open data includes tax-exempt property: under Alberta's Municipal Government Act s.362(1), Crown land, university land used for education (other than student residences) and public hospitals pay no municipal property tax. City-wide, the computed tax is 12–13% above what the City actually levied in 2020 and 2021. Areas like the University of Alberta look higher than they really pay. See `likely_exempt_share_2023`, and `docs/PRIOR_WORK.md` for sources.
 - **Tax per hectare isn't profit.** It doesn't count the cost of servicing the land.
 - **"Units" are permitted, not completed.** Demolitions are negative.
 - **Permit records change in 2019.** Recorded demolitions and development-permit counts drop sharply from 2019, so be careful comparing across 2018/2019.

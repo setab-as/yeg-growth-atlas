@@ -8,7 +8,23 @@ Related studies, tools and City reports. Add to this when new ones turn up.
   - https://www.edmonton.ca/city_government/urban_planning_and_design/growth-analysis
   - https://www.edmonton.ca/sites/default/files/public-files/documents/2025-approved-net-new-dwellings-report.pdf
 - **Property assessment map** (total assessed value, not per hectare), covered by CTV: https://edmonton.ctvnews.ca/how-much-is-your-place-worth-heat-map-shows-edmonton-property-value-assessments-1.6962124
-- **Tax rates:** https://www.edmonton.ca/sites/default/files/public-files/COE_Historical_Tax_Rates.pdf (2022–2026); earlier archived version covers 2015–2019.
+- **Tax rates:** https://www.edmonton.ca/sites/default/files/public-files/COE_Historical_Tax_Rates.pdf (2022–2026); archived versions and the 2020/2021 bylaws cover 2012–2021 (sources per row in `data/reference/tax_rates.csv`).
+
+## Property tax exemptions (why "tax at full rates" overstates)
+
+Checked against the source text on 2026-12-08:
+
+- **Municipal Government Act, RSA 2000 c M-26** (King's Printer consolidation, https://kings-printer.alberta.ca/documents/Acts/m26.pdf):
+  - s.362(1)(a): Crown (Alberta or Canada) property is exempt.
+  - s.362(1)(d): property "used in connection with educational purposes" held by a university's board of governors under the Post-secondary Learning Act is exempt, **other than student dormitories**.
+  - s.362(1)(e): property used for hospital purposes by a Crown-funded hospital operator is exempt.
+  - s.363(1)(d) and (3): student dormitories are exempt by default, but council may make them taxable by bylaw.
+- **City of Edmonton, *Property Tax Exemption and Relief* discussion paper** (https://www.edmonton.ca/sites/default/files/public-files/documents/TaxExemptionAndRelief_DiscussionPaper.pdf):
+  - About **$20B of tax-exempt assessment in 2017**, worth over $300M in municipal tax at 2017 rates.
+  - Bylaw 11644 (1997) keeps student dormitories taxable.
+  - Before 2005, commercial and retail space on the U of A campus was taxable; a cafeteria exemption case followed.
+- How this fits the atlas: in 2020–2021 the open data's assessed value is about $13B above the City's taxable total, and computed tax at full rates is 12–13% above the actual levy. So the open data includes much of the exempt property, but probably not all of the ~$20B.
+- Suggested but not yet checked: City page https://www.edmonton.ca/residential_neighbourhoods/property_tax_assessment/tax-exemptions-relief (returned 502); *Governors of the University of Alberta v Edmonton (City)*, 2022 ABKB 725 (decommissioned residence used for police training); Community Organization Property Tax Exemption Regulation, Alta Reg 281/1998; Alberta Municipal Affairs property tax exemptions guide (2005).
 
 ## Value per acre / tax per hectare
 
