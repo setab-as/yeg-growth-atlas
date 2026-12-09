@@ -45,8 +45,17 @@ Station opening dates and VLW stop locations aren't in the open data: `docs/STAT
 
 **New housing**
 - Building permits carry coordinates for most rows, but not all. Share of **units** on permits with coordinates (pull of 2026-12-08): 80–95% for 2009–2024, only **50% in 2025 and 48% in 2026**. The missing ones lean towards big projects, so without filling them recent growth would be undercounted and misplaced.
-- Fill missing coordinates by geocoding the address to assessment / parcel address points: normalise (`10821 - 150 STREET NW` vs `10821 150 ST NW`), exact match, then fuzzy within the same neighbourhood; fall back to the neighbourhood centroid, flagged.
-- **Test the geocoder without hand labels:** take permits that *do* have coordinates, hide them, geocode the address, compare. Report % within 50 m. Pass threshold, fixed before the first run: **≥ 90% within 50 m on building permits from 2019–2024**.
+- Fill missing coordinates by matching to assessment address points (2012–2026 assessments, all years pooled). Methods, in order; each result records which one was used:
+  1. exact address (house number + street);
+  2. legal description (Plan / Block / Lot or Plan / Unit), normalised across the two spellings;
+  3. same street, nearest house number (≤ 20 apart), with a letter suffix like `11204G` stripped;
+  4. centroid of other assessment points on the same plan;
+  5. neighbourhood centroid (flagged as approximate; not used for ring counts near stations without saying so).
+- **Test without hand labels (rules fixed 2026-12-08, before the first run):**
+  - Take permits that *do* have coordinates, hide them, geocode the address, measure the distance to the City's point.
+  - **Tuning set:** building permits 2009–2018. Any rule changes (aliases, thresholds, method order) are made looking at this set only.
+  - **Test set:** building permits 2019–2024, run **once** after tuning. Pass = **≥ 90% within 50 m** (all methods counted; a permit with no match counts as a miss). The result is reported whatever it is. If it fails, fixes are allowed but the first result stays in this file.
+  - Known bias: permits that have coordinates were geocodable by the City, so they are easier than the ones without. So also report, for the permits *missing* coordinates, the share of units placed by each method; methods 4–5 are the weak ones.
 - Report the building-permit match rate by year and by ring, and check that misses aren't concentrated near stations.
 - Units per hex per year; share of citywide new units within each ring, by year and line; compare with ring's share of land and of 2012 dwellings.
 
