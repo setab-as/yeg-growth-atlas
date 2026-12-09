@@ -39,13 +39,14 @@ Station opening dates and VLW stop locations aren't in the open data: `docs/STAT
 
 **Value and tax per hectare**
 - Sum assessed value by hex and year (all accounts, so condo units add up correctly).
-- Tax = assessed value × that year's municipal rate for the account's tax class (handle mixed-class accounts with `tax_class_pct_*`). Report municipal tax only; the provincial education levy separately if easy.
+- Tax = assessed value × that year's municipal rate for the account's tax class (handle mixed-class accounts with `assessment_class_pct_*`). Rates in `data/reference/tax_rates.csv`: 2015–2019 and 2022–2026 so far; **2012–2014, 2020, 2021 still missing** (find the yearly tax bylaws). Until found, tax per hectare is reported only for years with rates; value per hectare covers all years. Report municipal tax only; the provincial education levy separately if easy.
 - Exempt / non-taxable accounts: keep them in a separate layer, excluded from tax.
 - Real terms: also report values in 2026 dollars (Alberta CPI) so the 2015–2022 flat period reads correctly.
 
 **New housing**
-- Geocode building permits by address to assessment / parcel address points: normalise (`10821 - 150 STREET NW` vs `10821 150 ST NW`), exact match, then fuzzy within the same neighbourhood.
-- **Test the geocoder without hand labels:** development permits have both an address and coordinates. Geocode their addresses blind, compare to their real coordinates, report % within 50 m. Fix the threshold for "good enough" (e.g. ≥ 90% within 50 m) before running it.
+- Building permits carry coordinates for most rows, but not all. Share of **units** on permits with coordinates (pull of 2026-12-08): 80–95% for 2009–2024, only **50% in 2025 and 48% in 2026**. The missing ones lean towards big projects, so without filling them recent growth would be undercounted and misplaced.
+- Fill missing coordinates by geocoding the address to assessment / parcel address points: normalise (`10821 - 150 STREET NW` vs `10821 150 ST NW`), exact match, then fuzzy within the same neighbourhood; fall back to the neighbourhood centroid, flagged.
+- **Test the geocoder without hand labels:** take permits that *do* have coordinates, hide them, geocode the address, compare. Report % within 50 m. Pass threshold, fixed before the first run: **≥ 90% within 50 m on building permits from 2019–2024**.
 - Report the building-permit match rate by year and by ring, and check that misses aren't concentrated near stations.
 - Units per hex per year; share of citywide new units within each ring, by year and line; compare with ring's share of land and of 2012 dwellings.
 

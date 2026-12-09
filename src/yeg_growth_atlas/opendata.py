@@ -1,0 +1,140 @@
+"""City of Edmonton open data (Socrata) catalogue, download and inventory.
+
+Pure helpers first (URLs, file names, per-year counts); the network call is
+`download`, kept thin so tests never touch the internet.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+
+import pandas as pd
+
+DOMAIN = "https://data.edmonton.ca"
+
+
+@dataclass(frozen=True)
+class Dataset:
+    """One open-data table we use.
+
+    `year_col` / `date_col` name the column used for per-year row counts in
+    docs/DATA.md; at most one is set.
+    """
+
+    key: str
+    socrata_id: str
+    title: str
+    year_col: str | None = None
+    date_col: str | None = None
+
+
+DATASETS: dict[str, Dataset] = {
+    d.key: d
+    for d in [
+        Dataset("assessment_hist", "qi6a-xuwt", "Property Assessment Data (Historical)", year_col="assessment_year"),
+        Dataset("assessment_current", "q7d6-ambg", "Property Assessment Data (Current Calendar Year)"),
+        Dataset("property_info_current", "dkk9-cj3x", "Property Information (Current Calendar Year)"),
+        Dataset("building_permits", "24uj-dj8v", "General Building Permits", year_col="year"),
+        Dataset("development_permits", "2ccn-pwtu", "Development Permits", date_col="permit_date"),
+        Dataset("parcels_point", "dm3i-bp8w", "Land Parcels_Assessment Parcels (Point)"),
+        Dataset("lrt_stops", "fhxi-cnhe", "LRT Stations and Stops"),
+        Dataset("lrt_routes", "rpjw-4jft", "LRT Routes"),
+        Dataset("lrt_tracks", "8r95-rjy4", "LRT Tracks"),
+        Dataset("neighbourhoods", "65fr-66s6", "City of Edmonton - Neighbourhoods"),
+        Dataset("boundary_history", "c2wd-nyfn", "City of Edmonton - Boundary (Annexation) History"),
+    ]
+}
+
+
+def csv_url(socrata_id: str) -> str:
+    """Full-table CSV export URL (one request, no paging; geometry comes as WKT)."""
+    return f"{DOMAIN}/api/views/{socrata_id}/rows.csv?accessType=DOWNLOAD"
+
+
+def raw_path(raw_dir: Path, key: str, pulled: date) -> Path:
+    """Dated file name, so every analysis can cite the pull it used."""
+    return Path(raw_dir) / f"{key}_{pulled.isoformat()}.csv"
+
+
+def latest_raw(raw_dir: Path, key: str) -> Path | None:
+    """Most recent pull of a dataset, by the ISO date in its file name."""
+    files = sorted(Path(raw_dir).glob(f"{key}_????-??-??.csv"))
+    return files[-1] if files else None
+
+
+def snake(col: str) -> str:
+    """Column name to snake_case.
+
+    The CSV export uses display names ("Assessment Class % 1", "PERMIT_DATE"),
+    not the API field names, so every reader normalises headers with this.
+    """
+    s = col.strip().lower().replace("%", " pct ")
+    s = re.sub(r"[^0-9a-z]+", "_", s)
+    return s.strip("_")
+
+
+def read_raw(path: Path, columns: list[str] | None = None, **kw) -> pd.DataFrame:
+    """Read a raw CSV as strings with snake_case headers; `columns` are snake_case names."""
+    usecols = (lambda c: snake(c) in columns) if columns else None
+    df = pd.read_csv(path, dtype=str, usecols=usecols, **kw)
+    return df.rename(columns=snake)
+
+
+def rows_per_year(df: pd.DataFrame, ds: Dataset) -> pd.Series:
+    """Row counts by year for the data inventory; empty if the table has no time column."""
+    if ds.year_col:
+        years = pd.to_numeric(df[ds.year_col], errors="coerce")
+    elif ds.date_col:
+        # format="mixed": SODA JSON and CSV export write dates differently.
+        years = pd.to_datetime(df[ds.date_col], errors="coerce", format="mixed").dt.year
+    else:
+        return pd.Series(dtype="int64")
+    return years.dropna().astype(int).value_counts().sort_index()
+
+
+def sha256(path: Path, chunk: int = 1 << 20) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while block := f.read(chunk):
+            h.update(block)
+    return h.hexdigest()
+
+
+def download(ds: Dataset, raw_dir: Path, pulled: date, timeout: int = 600) -> dict:
+    """Stream one dataset to data/raw and return a manifest entry."""
+    import requests
+
+    dest = raw_path(raw_dir, ds.key, pulled)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(".part")
+    url = csv_url(ds.socrata_id)
+    with requests.get(url, stream=True, timeout=timeout, headers={"User-Agent": "yeg-growth-atlas"}) as r:
+        r.raise_for_status()
+        with open(tmp, "wb") as f:
+            for block in r.iter_content(1 << 20):
+                f.write(block)
+    tmp.replace(dest)
+    return {
+        "key": ds.key,
+        "socrata_id": ds.socrata_id,
+        "title": ds.title,
+        "url": url,
+        "pulled": pulled.isoformat(),
+        "file": dest.name,
+        "bytes": dest.stat().st_size,
+        "sha256": sha256(dest),
+    }
+
+
+def write_manifest(entries: list[dict], path: Path) -> None:
+    """Merge new entries into the manifest, keyed by file name."""
+    path = Path(path)
+    old = json.loads(path.read_text()) if path.exists() else []
+    by_file = {e["file"]: e for e in old}
+    by_file.update({e["file"]: e for e in entries})
+    path.write_text(json.dumps(sorted(by_file.values(), key=lambda e: e["file"]), indent=2))

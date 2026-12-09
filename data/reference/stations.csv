@@ -1,0 +1,48 @@
+station_name,line,opened,status,source,notes
+Belvedere,Capital,1978-04-22,open,https://en.wikipedia.org/wiki/Capital_Line,original line
+Coliseum,Capital,1978-04-22,open,https://en.wikipedia.org/wiki/Capital_Line,original line
+Stadium,Capital,1978-04-22,open,https://en.wikipedia.org/wiki/Capital_Line,original line
+Churchill,Capital,1978-04-22,open,https://en.wikipedia.org/wiki/Capital_Line,original line; also Metro and Valley Line
+Central,Capital,1978-04-22,open,https://en.wikipedia.org/wiki/Capital_Line,original line; also Metro
+Clareview,Capital,1981-04,open,https://en.wikipedia.org/wiki/Capital_Line,day (26th) from station table only
+Bay/Enterprise Square,Capital,1983-06,open,https://en.wikipedia.org/wiki/Capital_Line,day (21st) from station table only; also Metro
+Corona,Capital,1983-06,open,https://en.wikipedia.org/wiki/Capital_Line,day (21st) from station table only; also Metro
+Government Centre,Capital,1989-09,open,https://en.wikipedia.org/wiki/Edmonton_Light_Rail_Transit,opened as Grandin; also Metro
+University,Capital,1992-08,open,https://en.wikipedia.org/wiki/Capital_Line,day (23rd) from station table only; also Metro
+Health Sciences/Jubilee,Capital,2006-01,open,https://en.wikipedia.org/wiki/Capital_Line,sources disagree on day (1st vs 3rd); also Metro
+McKernan/Belgravia,Capital,2009-04,open,https://en.wikipedia.org/wiki/Capital_Line,sources disagree on day (25th vs 26th)
+South Campus/Fort Edmonton Park,Capital,2009-04,open,https://en.wikipedia.org/wiki/Capital_Line,sources disagree on day (25th vs 26th)
+Southgate,Capital,2010-04,open,https://en.wikipedia.org/wiki/Capital_Line,sources disagree on day (24th vs 25th)
+Century Park,Capital,2010-04,open,https://en.wikipedia.org/wiki/Capital_Line,sources disagree on day (24th vs 25th)
+MacEwan,Metro,2015-09-06,open,https://en.wikipedia.org/wiki/Metro_Line,
+Kingsway/Royal Alex,Metro,2015-09-06,open,https://en.wikipedia.org/wiki/Metro_Line,
+NAIT (temporary),Metro,2015-09-06,closed,https://en.wikipedia.org/wiki/Metro_Line,opened with the line (assumed); replaced Jan 2024
+NAIT/Blatchford Market,Metro,2024-01-20,open,https://en.wikipedia.org/wiki/Metro_Line,
+Blatchford Gate,Metro,,built_not_open,https://en.wikipedia.org/wiki/Metro_Line,construction completed Dec 2023; opening date unknown
+102 Street,Valley Line SE,2023-11-04,open,https://en.wikipedia.org/wiki/Valley_Line_(Edmonton),
+Quarters,Valley Line SE,2023-11-04,open,https://en.wikipedia.org/wiki/Valley_Line_(Edmonton),
+Muttart,Valley Line SE,2023-11-04,open,https://en.wikipedia.org/wiki/Valley_Line_(Edmonton),
+Strathearn,Valley Line SE,2023-11-04,open,https://en.wikipedia.org/wiki/Valley_Line_(Edmonton),
+Holyrood,Valley Line SE,2023-11-04,open,https://en.wikipedia.org/wiki/Valley_Line_(Edmonton),
+Bonnie Doon,Valley Line SE,2023-11-04,open,https://en.wikipedia.org/wiki/Valley_Line_(Edmonton),
+Avonmore,Valley Line SE,2023-11-04,open,https://en.wikipedia.org/wiki/Valley_Line_(Edmonton),
+Davies,Valley Line SE,2023-11-04,open,https://en.wikipedia.org/wiki/Valley_Line_(Edmonton),
+Millbourne/Woodvale,Valley Line SE,2023-11-04,open,https://en.wikipedia.org/wiki/Valley_Line_(Edmonton),
+Grey Nuns,Valley Line SE,2023-11-04,open,https://en.wikipedia.org/wiki/Valley_Line_(Edmonton),
+Mill Woods,Valley Line SE,2023-11-04,open,https://en.wikipedia.org/wiki/Valley_Line_(Edmonton),
+Alex Decoteau,Valley Line West,,under_construction,https://en.wikipedia.org/wiki/Valley_Line_(Edmonton),line expected 2028; stop names/count to verify against City VLW maps
+NorQuest,Valley Line West,,under_construction,https://en.wikipedia.org/wiki/Valley_Line_(Edmonton),
+MacEwan Arts/112 Street,Valley Line West,,under_construction,https://en.wikipedia.org/wiki/Valley_Line_(Edmonton),
+116 Street,Valley Line West,,under_construction,https://en.wikipedia.org/wiki/Valley_Line_(Edmonton),name conflict: The Yards vs Wihkwentowin
+Brewery/120 Street,Valley Line West,,under_construction,https://en.wikipedia.org/wiki/Valley_Line_(Edmonton),
+124 Street,Valley Line West,,under_construction,https://en.wikipedia.org/wiki/Valley_Line_(Edmonton),
+Glenora,Valley Line West,,under_construction,https://en.wikipedia.org/wiki/Valley_Line_(Edmonton),
+Grovenor/142 Street,Valley Line West,,under_construction,https://en.wikipedia.org/wiki/Valley_Line_(Edmonton),
+Stony Plain Road/149 Street,Valley Line West,,under_construction,https://en.wikipedia.org/wiki/Valley_Line_(Edmonton),
+Jasper Place,Valley Line West,,under_construction,https://en.wikipedia.org/wiki/Valley_Line_(Edmonton),
+Glenwood/Sherwood,Valley Line West,,under_construction,https://en.wikipedia.org/wiki/Valley_Line_(Edmonton),
+Meadowlark,Valley Line West,,under_construction,https://en.wikipedia.org/wiki/Valley_Line_(Edmonton),
+Misericordia,Valley Line West,,under_construction,https://en.wikipedia.org/wiki/Valley_Line_(Edmonton),
+West Edmonton Mall,Valley Line West,,under_construction,https://en.wikipedia.org/wiki/Valley_Line_(Edmonton),
+Aldergrove/Belmead,Valley Line West,,under_construction,https://en.wikipedia.org/wiki/Valley_Line_(Edmonton),
+Lewis Farms,Valley Line West,,under_construction,https://en.wikipedia.org/wiki/Valley_Line_(Edmonton),
