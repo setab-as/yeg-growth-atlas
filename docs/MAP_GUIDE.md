@@ -1,0 +1,88 @@
+# Map guide: building the atlas in ArcGIS Pro
+
+Everything the map needs is in one file, `outputs/yeg_growth_atlas.gpkg` (about 60 MB, not in git). Rebuild it with:
+
+```powershell
+python scripts/build_measures.py
+python scripts/export_arcgis.py
+```
+
+In ArcGIS Pro: **Catalog → Add Folder Connection** to the `outputs` folder, expand the GeoPackage, and drag layers onto the map. Pro reads GeoPackage directly. To edit or share, first run **Feature Class to Geodatabase** into the project's .gdb.
+
+All layers are in EPSG:4326 (WGS84). Set the map's coordinate system to **NAD83 Alberta 10-TM (Forest)** (EPSG:3400, the one used for all distances here) so hexagons and rings aren't stretched.
+
+## Layers
+
+| Layer | Type | What it is |
+|---|---|---|
+| `boundary` | polygon | City of Edmonton outline (union of the 407 current neighbourhoods) |
+| `lines` | line | LRT lines: Capital, Metro, Valley Line SE (`status` = open) and Valley Line West (`status` = under_construction) |
+| `stations` | point | 47 station rows (46 stations; Churchill is on two lines). `line`, `opened`, `status`, `line_label`, `loc_source` |
+| `station_rings` | polygon | 400 m and 800 m buffers around each line group, dissolved. `group`, `line_label`, `within_m` |
+| `hexes` | polygon | 7,795 H3 hexagons (~10 ha) with summary fields (below). One row per hexagon |
+| `hex_year` | polygon | One row per hexagon × year with data (2009–2026), for the time slider |
+| `permits` | point | 90,419 building permits that add or remove homes. `units` (negative = demolition) |
+
+### `hexes` fields
+
+| Field | Meaning |
+|---|---|
+| `area_ha` | Land area of the (clipped) hexagon in hectares |
+| `small_edge_cell` | 1 if under 2 ha (sliver at the city edge). Per-hectare values there are unstable: filter them out (`small_edge_cell = 0`) |
+| `neighbourhood`, `planning_district` | Where the hexagon's centre falls |
+| `dist_capital_metro`, `dist_vlse`, `dist_vlw`, `dist_open` | Metres from the hexagon centre to the nearest station of that group (`open` = Capital, Metro or VLSE) |
+| `ring_*` | Distance band: `0-400`, `400-800`, `800-1600`, `>1600` |
+| `value_per_ha_2012`, `value_per_ha_2026` | Total assessed value per hectare, in that year's dollars |
+| `value_real_per_ha_2012` | 2012 value per hectare in 2025 dollars (Alberta CPI) |
+| `value_real_chg_pct_2012_2026` | % change in real value per hectare, 2012 → 2026. Blank where the hexagon was essentially unbuilt in 2012 (< $100k/ha) |
+| `tax_full_rate_per_ha_2026` | Municipal property tax per hectare at 2026 rates, **exemptions not removed** (see caveats) |
+| `likely_exempt_share_2023` | Share of the hexagon's 2023 value on Urban Services or Alternative Jurisdiction zoning (hospitals, schools, government, federal/provincial land). High values mean the tax field overstates what is actually paid |
+| `accounts_2026` | Number of assessment accounts (a condo unit is one account; a rental apartment building is one account) |
+| `units_gross_2009_2015`, `units_gross_2016_2026` | New homes permitted before and since Valley Line SE construction started |
+| `units_net_2009_2026` | New homes minus demolished homes |
+| `units_gross_per_ha_2016_2026` | New homes per hectare since 2016 |
+
+### `hex_year` fields
+
+`year`, `year_date` (1 January of that year, for the time slider), `value_per_ha`, `value_real_per_ha`, `tax_full_rate`, `tax_full_rate_per_ha`, `units_gross`, `units_removed`, `units_net`, `units_gross_per_ha`, `n_permits`, `n_accounts`.
+
+Assessment years run 2012–2026 (year N values the property on July 1 of N−1). Permit years run 2009–2026. Before 2012, value fields are empty.
+
+## Suggested maps
+
+**1. Tax value per hectare (main map).**
+- Layer `hexes`, definition query `small_edge_cell = 0`.
+- Symbology: Graduated Colors on `value_per_ha_2026` (or `tax_full_rate_per_ha_2026`), method **Quantile** with 7 classes. The values are very skewed: WEM, Downtown and the U of A are 10–40× the median. A single-hue sequential ramp (light to dark). Outline: none.
+- Optional: in a Local Scene, extrude by the same field to get the "value per acre" skyline look.
+- Put `lines` and `stations` on top.
+
+**2. New homes over time (time slider).**
+- Layer `hex_year`, definition query `units_gross > 0`.
+- Symbology: Graduated Colors on `units_gross_per_ha`, Quantile.
+- Layer Properties → **Time** → Layer Time: *Each feature has a single time field*, field `year_date`, time step **1 year**. Then the Time tab on the ribbon gives the slider. Set the span to 1 year so each frame shows one year.
+- Alternative: `permits` points sized by `units`, same time settings, to show individual projects.
+
+**3. Change since 2012.** `hexes`, `value_real_chg_pct_2012_2026`, **diverging** ramp centred on 0 (Manual Interval breaks, e.g. −50, −20, −5, 5, 20, 50, 100), so colour means above or below 2012 in real dollars.
+
+**LRT styling.**
+- `lines`: solid for `status = open`, dashed for `under_construction` (Symbology → Unique Values on `status`).
+- `station_rings`: hollow fill, thin outline, filter `within_m = 800` (and optionally 400).
+- `stations`: label with `station_name`.
+
+**Tables for charts** (in `outputs/`):
+- `ring_shares.csv`: share of the city's new homes within 400/800 m of each line group, by year (`measure` = `new_units_gross` or `new_units_gross_excl_downtown`), plus baselines: share of land (`land_area_ha`) and of 2012 homes (`residential_accounts_2012`).
+- `citywide_by_year.csv`: city totals per year, including the City's own published tax totals for 2020 and 2021 as a check.
+
+## Caveats to put on the map
+
+Copy these into the map description or pop-ups:
+
+- **Measured, not caused.** These numbers show where value and new homes are. They don't show that the LRT caused them.
+- **Tax per hectare uses full rates.** The open data includes tax-exempt property (hospitals, universities, government). City-wide, the computed tax is 12–13% above what the City actually levied in 2020 and 2021. Areas like the University of Alberta look higher than they really pay. See `likely_exempt_share_2023`.
+- **Tax per hectare isn't profit.** It doesn't count the cost of servicing the land.
+- **"Units" are permitted, not completed.** Demolitions are negative.
+- **Permit records change in 2019.** Recorded demolitions and development-permit counts drop sharply from 2019, so be careful comparing across 2018/2019.
+- **Overlaps.** Downtown is within 800 m of all three line groups, so the line shares overlap there. `ring_shares.csv` also has a version without the Downtown neighbourhood.
+- **Hexagon edges.** Gross land area includes roads and parks. Small edge hexagons are flagged.
+
+Sources: City of Edmonton Open Data (Open Government Licence – Edmonton); City tax-rate bylaws; Statistics Canada Table 18-10-0005-01; OpenStreetMap contributors (ODbL).

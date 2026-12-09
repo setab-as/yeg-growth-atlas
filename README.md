@@ -12,7 +12,7 @@ The end result will be an ArcGIS Online map: a hexagon heat map with a time slid
 
 These numbers are measured, not causal. They show where growth and tax value are, not that the LRT caused them. A causal study is a possible later step; if I do it, I'll pre-register the rules before looking at the results, as I did in my last project.
 
-**Status:** M3 done. About half of the building permits from 2025–2026 had no coordinates, so I wrote an address matcher that places them using the City's assessment records. Before running it I fixed the test rules: it had to put at least 90% of test permits within 50 m of their real location. On the 2019–2024 test set it scored 96.9%. Next is M4: value, tax and new homes per hectare. My full plan is in [`docs/PLAN.md`](docs/PLAN.md).
+**Status:** M4 done. I've calculated assessed value, municipal tax and new homes for every hexagon and year, and the share of new homes near each LRT line. I checked my tax totals against the City's own bylaws: they come out 12–13% high because the open data includes tax-exempt property like hospitals and universities, so I label the tax as "at full rates" and flag the areas most affected. Everything for the map is in one GeoPackage, which I'll use to build the map myself in ArcGIS Pro ([`docs/MAP_GUIDE.md`](docs/MAP_GUIDE.md)). Next is M5: the Valley Line West baseline.
 
 ## Roadmap
 
@@ -22,9 +22,9 @@ These numbers are measured, not causal. They show where growth and tax value are
 | M1 | Download the City data | Done (see [`docs/DATA.md`](docs/DATA.md)) |
 | M2 | Geography: hexagons and station rings | Done |
 | M3 | Address matcher for building permits | Done: 96.9% within 50 m on the test set |
-| M4 | Measures: value, tax and new homes per hectare | Next |
-| M5 | Valley Line West baseline | Not started |
-| M6 | ArcGIS Online map + Dashboard/StoryMap | Not started |
+| M4 | Measures: value, tax and new homes per hectare | Done |
+| M5 | Valley Line West baseline | Next |
+| M6 | Map in ArcGIS Pro, shared to ArcGIS Online | Not started |
 | M7 | Write-up | Not started |
 
 ## Try it
@@ -40,12 +40,15 @@ python scripts/pull_extra.py          # OpenStreetMap stations + City Valley Lin
 python scripts/inventory.py           # writes docs/DATA.md
 python scripts/build_geography.py     # data/processed/geography.gpkg
 python scripts/geocode_permits.py fill   # places permits with no coordinates
+python scripts/build_measures.py      # value, tax and new homes by hexagon and year
+python scripts/export_arcgis.py       # outputs/yeg_growth_atlas.gpkg for ArcGIS Pro
 ```
 
 ## Data
 
 - City of Edmonton Open Data (Open Government Licence – Edmonton): property assessments, building and development permits, parcels, neighbourhoods, LRT stops and routes.
-- City of Edmonton historical tax rates, and the City's Valley Line West project map.
+- City of Edmonton historical tax rates and tax bylaws, and the City's Valley Line West project map.
+- Statistics Canada, Table 18-10-0005-01 (Alberta CPI).
 - OpenStreetMap contributors (ODbL), for the two newest Metro Line stations.
 
 Sources, years and quirks are in [`docs/DATA.md`](docs/DATA.md) and [`docs/STATIONS.md`](docs/STATIONS.md).

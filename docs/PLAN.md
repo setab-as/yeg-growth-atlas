@@ -39,9 +39,9 @@ Station opening dates and VLW stop locations aren't in the open data: `docs/STAT
 
 **Value and tax per hectare**
 - Sum assessed value by hex and year (all accounts, so condo units add up correctly).
-- Tax = assessed value × that year's municipal rate for the account's tax class (handle mixed-class accounts with `assessment_class_pct_*`). Rates in `data/reference/tax_rates.csv`: 2015–2019 and 2022–2026 so far; **2012–2014, 2020, 2021 still missing** (find the yearly tax bylaws). Until found, tax per hectare is reported only for years with rates; value per hectare covers all years. Report municipal tax only; the provincial education levy separately if easy.
-- Exempt / non-taxable accounts: keep them in a separate layer, excluded from tax.
-- Real terms: also report values in 2026 dollars (Alberta CPI) so the 2015–2022 flat period reads correctly.
+- Tax = assessed value × that year's municipal rate for the account's tax class (handle mixed-class accounts with `assessment_class_pct_*`). Rates in `data/reference/tax_rates.csv`, complete for 2012–2026 (City PDFs, archived copies, and the 2020/2021 bylaw schedules). Municipal tax only.
+- Exempt / non-taxable accounts: **changed in M4.** The open data has no exemption flag, so exempt property can't be removed. Tax is reported as "municipal tax at full rates (exemptions not removed)". Check against the City's own bylaw totals: computed $1.915B vs $1.706B levied in 2020 (+12.2%), $1.954B vs $1.725B in 2021 (+13.2%). The gap is mostly non-residential value on Urban Services (US) and Alternative Jurisdiction (AJ) zoning. Each hex carries `likely_exempt_share_2023` (share of 2023 value on US/AJ zoning); 88 hexes are over 50%.
+- Real terms: values also in 2025 dollars (Alberta CPI, StatCan 18-10-0005-01), deflating assessment year N with CPI of N−1 (the valuation date).
 
 **New housing**
 - Building permits carry coordinates for most rows, but not all. Share of **units** on permits with coordinates (pull of 2026-12-08): 80–95% for 2009–2024, only **50% in 2025 and 48% in 2026**. Without filling them, recent growth would be undercounted by about half. (Earlier draft said the missing ones lean towards big projects; checked in M3, that's wrong for 2025–2026: missing permits average 2.3 units vs 5.2 for located ones, mostly single houses in new subdivisions. Across all years they average 3.6 vs 2.0.)
@@ -64,6 +64,13 @@ Station opening dates and VLW stop locations aren't in the open data: `docs/STAT
   - Output: `data/processed/building_permits_located.parquet`, with `loc_method` = city / address / legal / near_house / plan / neighbourhood / none.
 - **Demolitions:** permits record removed units as negative `units_added` (4,527 permits, −6,473 units, mostly "(99) Demolition"). Report gross and net units. Removals drop from about −400 to −670 a year (2009–2018) to −35 to −200 (2019–2024), the same year development permits halve, so the City's permit recording likely changed in 2019. Net units across 2018/2019 need that caveat.
 - Units per hex per year; share of citywide new units within each ring, by year and line; compare with ring's share of land and of 2012 dwellings.
+
+**M4 results (2026-12-08, descriptive)**
+- City assessed value $143B (2012) → $239B (2026) nominal; in 2025 dollars $196B → $239B, flat-to-falling 2015–2024. Median built hex: −4.3% real value per hectare 2012→2026.
+- Baselines: within 800 m of Capital/Metro stations lies 3.6% of the city's land and 10.0% of 2012 residential accounts; VLSE 2.2% / 5.5%; VLW 2.6% / 10.3%.
+- Share of the city's new homes (gross) within 800 m, excluding the Downtown neighbourhood: Capital/Metro 1–7% a year before 2018, 9–16% in 2020, 2022, 2024–2026; VLSE 1–4% most years (4.8% in 2026); VLW 1–11%, mostly under its 10% share of homes. Year-to-year swings are large because a few big projects dominate.
+- Outputs: `data/processed/hex_year.parquet`, `outputs/ring_shares.csv`, `outputs/citywide_by_year.csv`, `outputs/yeg_growth_atlas.gpkg` (ArcGIS-ready; see `docs/MAP_GUIDE.md`).
+- M6 changes: Avnil builds the map in ArcGIS Pro from the GeoPackage, following `docs/MAP_GUIDE.md`.
 
 **VLW baseline**
 - Corridor = 800 m around VLW stops. 2026 snapshot: accounts, residential units (from assessment), value and tax per ha, units added 2009–2026 by year, development permits approved but not built. Saved as a dated CSV + GeoJSON and a section of the write-up.
@@ -101,7 +108,7 @@ Station opening dates and VLW stop locations aren't in the open data: `docs/STAT
 | M1 (done) | Data pull | `scripts/pull.py` caches every dataset with pull date; row counts per year in `docs/DATA.md`; `STATIONS.md` and tax-rate CSV with sources |
 | M2 (done) | Geography | H3 grid clipped to city, rings, station/line attributes; tests |
 | M3 (done) | Geocoder | Address normaliser + matcher; accuracy on development permits meets the pre-set threshold; building-permit match rate by year/ring |
-| M4 | Measures | Value/tax per ha by hex-year; units by hex-year; ring shares by year/line; tests with small synthetic tables |
+| M4 (done) | Measures | Value/tax per ha by hex-year; units by hex-year; ring shares by year/line; tests with small synthetic tables |
 | M5 | VLW baseline | Dated CSV + GeoJSON + write-up section |
 | M6 | Map | ArcGIS Online map + Dashboard/StoryMap, captions with caveats |
 | M7 | Write-up | `WRITEUP.md`, README status, links |
