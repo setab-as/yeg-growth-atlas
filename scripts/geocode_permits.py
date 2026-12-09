@@ -38,6 +38,11 @@ PERMIT_COLS = ["row_id", "permit_number", "permit_date", "year", "job_category",
 
 
 def reference() -> dict[str, pd.DataFrame]:
+    """Geocoder lookup tables from every assessment year (2012–2026).
+
+    Returns:
+        The tables from `build_reference`.
+    """
     cols = ["house_number", "street_name", "legal_description", "neighbourhood", "neighbourhood_name",
             "latitude", "longitude"]
     hist = read_raw(latest_raw(RAW, "assessment_hist"), cols).rename(columns={"neighbourhood_name": "neighbourhood"})
@@ -48,6 +53,12 @@ def reference() -> dict[str, pd.DataFrame]:
 
 
 def permits() -> pd.DataFrame:
+    """Building permits from the latest pull, with numeric year and units.
+
+    Returns:
+        Permits with the PERMIT_COLS columns plus `units` (units added; 0 if
+        blank; negative for demolitions).
+    """
     p = read_raw(latest_raw(RAW, "building_permits"), PERMIT_COLS)
     p["year"] = pd.to_numeric(p["year"], errors="coerce").astype("Int64")
     p["units"] = pd.to_numeric(p["units_added"], errors="coerce").fillna(0)
@@ -55,6 +66,16 @@ def permits() -> pd.DataFrame:
 
 
 def evaluate(p: pd.DataFrame, ref, years) -> dict:
+    """Geocode permits that already have City coordinates and score the result.
+
+    Args:
+        p: Permits from `permits`.
+        ref: Lookup tables from `reference`.
+        years: Permit years to use (the tuning or test set).
+
+    Returns:
+        The `accuracy` dict plus "years" as a label like "2009–2018".
+    """
     s = p[p["year"].isin(list(years)) & p["latitude"].notna()]
     got = geocode(s, ref)
     acc = accuracy(s["latitude"].astype(float), s["longitude"].astype(float), got, WITHIN_M)
@@ -63,12 +84,27 @@ def evaluate(p: pd.DataFrame, ref, years) -> dict:
 
 
 def report(acc: dict) -> None:
+    """Print an accuracy result against the pass mark.
+
+    Args:
+        acc: Result from `evaluate`.
+    """
     print(f"years {acc['years']}: n={acc['n']:,}, within {WITHIN_M} m: {acc['share_within']:.1%} "
           f"(pass mark {PASS_SHARE:.0%})")
     print(acc["by_method"].to_string(index=False, float_format=lambda x: f"{x:.3f}"))
 
 
 def fill(p: pd.DataFrame, ref) -> None:
+    """Place permits without City coordinates and write the located permits.
+
+    Keeps the City's own point where there is one (loc_method "city").
+    Writes data/processed/building_permits_located.parquet and prints how
+    many units each method placed, by year.
+
+    Args:
+        p: Permits from `permits`; changed in place (lat, lon, loc_method added).
+        ref: Lookup tables from `reference`.
+    """
     have = p["latitude"].notna()
     got = geocode(p[~have], ref)
     p["lat"] = pd.to_numeric(p["latitude"], errors="coerce")
@@ -99,6 +135,7 @@ def fill(p: pd.DataFrame, ref) -> None:
 
 
 def main() -> None:
+    """Run the chosen mode: tune, test (once only) or fill."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("mode", choices=["tune", "test", "fill"])
     mode = ap.parse_args().mode

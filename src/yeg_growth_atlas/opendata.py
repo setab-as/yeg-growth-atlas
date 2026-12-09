@@ -24,6 +24,13 @@ class Dataset:
 
     `year_col` / `date_col` name the column used for per-year row counts in
     docs/DATA.md; at most one is set.
+
+    Attributes:
+        key: Short local name, used in raw file names (`<key>_<date>.csv`).
+        socrata_id: The portal's dataset id, e.g. "qi6a-xuwt".
+        title: Dataset title as shown on data.edmonton.ca.
+        year_col: Snake_case column holding a year, if the table has one.
+        date_col: Snake_case column holding a date, used when there is no year column.
     """
 
     key: str
@@ -52,17 +59,41 @@ DATASETS: dict[str, Dataset] = {
 
 
 def csv_url(socrata_id: str) -> str:
-    """Full-table CSV export URL (one request, no paging; geometry comes as WKT)."""
+    """Full-table CSV export URL (one request, no paging; geometry comes as WKT).
+
+    Args:
+        socrata_id: The portal's dataset id, e.g. "24uj-dj8v".
+
+    Returns:
+        The download URL for the whole table as CSV.
+    """
     return f"{DOMAIN}/api/views/{socrata_id}/rows.csv?accessType=DOWNLOAD"
 
 
 def raw_path(raw_dir: Path, key: str, pulled: date) -> Path:
-    """Dated file name, so every analysis can cite the pull it used."""
+    """Dated file name, so every analysis can cite the pull it used.
+
+    Args:
+        raw_dir: Folder for raw downloads (data/raw).
+        key: The dataset's local key, e.g. "building_permits".
+        pulled: Date of the download.
+
+    Returns:
+        `<raw_dir>/<key>_<YYYY-MM-DD>.csv`.
+    """
     return Path(raw_dir) / f"{key}_{pulled.isoformat()}.csv"
 
 
 def latest_raw(raw_dir: Path, key: str) -> Path | None:
-    """Most recent pull of a dataset, by the ISO date in its file name."""
+    """Most recent pull of a dataset, by the ISO date in its file name.
+
+    Args:
+        raw_dir: Folder for raw downloads (data/raw).
+        key: The dataset's local key.
+
+    Returns:
+        Path of the newest `<key>_<date>.csv`, or None if there is no pull yet.
+    """
     files = sorted(Path(raw_dir).glob(f"{key}_????-??-??.csv"))
     return files[-1] if files else None
 
@@ -72,6 +103,13 @@ def snake(col: str) -> str:
 
     The CSV export uses display names ("Assessment Class % 1", "PERMIT_DATE"),
     not the API field names, so every reader normalises headers with this.
+
+    Args:
+        col: A column header as written in the CSV export.
+
+    Returns:
+        Lower-case name with "%" spelled "pct" and other symbols turned into
+        single underscores, e.g. "assessment_class_pct_1".
     """
     s = col.strip().lower().replace("%", " pct ")
     s = re.sub(r"[^0-9a-z]+", "_", s)
@@ -79,14 +117,35 @@ def snake(col: str) -> str:
 
 
 def read_raw(path: Path, columns: list[str] | None = None, **kw) -> pd.DataFrame:
-    """Read a raw CSV as strings with snake_case headers; `columns` are snake_case names."""
+    """Read a raw CSV as strings with snake_case headers.
+
+    Everything is read as text so ids and zero-padded numbers survive;
+    callers convert the columns they need.
+
+    Args:
+        path: The raw CSV file.
+        columns: Snake_case names of the columns to keep; None keeps all.
+        **kw: Passed on to `pandas.read_csv`.
+
+    Returns:
+        A DataFrame of strings with snake_case column names.
+    """
     usecols = (lambda c: snake(c) in columns) if columns else None
     df = pd.read_csv(path, dtype=str, usecols=usecols, **kw)
     return df.rename(columns=snake)
 
 
 def rows_per_year(df: pd.DataFrame, ds: Dataset) -> pd.Series:
-    """Row counts by year for the data inventory; empty if the table has no time column."""
+    """Row counts by year for the data inventory.
+
+    Args:
+        df: The dataset as read by `read_raw`.
+        ds: Its catalogue entry, which names the year or date column.
+
+    Returns:
+        Counts indexed by year (ascending); empty if the table has no time
+        column. Rows with an unreadable year are dropped.
+    """
     if ds.year_col:
         years = pd.to_numeric(df[ds.year_col], errors="coerce")
     elif ds.date_col:
@@ -98,6 +157,15 @@ def rows_per_year(df: pd.DataFrame, ds: Dataset) -> pd.Series:
 
 
 def sha256(path: Path, chunk: int = 1 << 20) -> str:
+    """SHA-256 of a file, read in chunks so large downloads don't fill memory.
+
+    Args:
+        path: The file to hash.
+        chunk: Bytes read per step.
+
+    Returns:
+        The hex digest, recorded in the manifest so a pull can be verified later.
+    """
     h = hashlib.sha256()
     with open(path, "rb") as f:
         while block := f.read(chunk):
@@ -106,7 +174,23 @@ def sha256(path: Path, chunk: int = 1 << 20) -> str:
 
 
 def download(ds: Dataset, raw_dir: Path, pulled: date, timeout: int = 600) -> dict:
-    """Stream one dataset to data/raw and return a manifest entry."""
+    """Stream one dataset to data/raw and return a manifest entry.
+
+    Writes to a `.part` file first and renames it at the end, so a failed
+    download never leaves a half file that looks complete.
+
+    Args:
+        ds: The dataset to download.
+        raw_dir: Folder for raw downloads.
+        pulled: Date stamped into the file name.
+        timeout: Seconds to wait for the server before giving up.
+
+    Returns:
+        Manifest entry: key, id, title, url, date, file name, size and sha256.
+
+    Raises:
+        requests.HTTPError: If the portal answers with an error status.
+    """
     import requests
 
     dest = raw_path(raw_dir, ds.key, pulled)
@@ -132,7 +216,12 @@ def download(ds: Dataset, raw_dir: Path, pulled: date, timeout: int = 600) -> di
 
 
 def write_manifest(entries: list[dict], path: Path) -> None:
-    """Merge new entries into the manifest, keyed by file name."""
+    """Merge new entries into the manifest, keyed by file name.
+
+    Args:
+        entries: Manifest entries from `download`.
+        path: The manifest JSON file; created if missing.
+    """
     path = Path(path)
     old = json.loads(path.read_text()) if path.exists() else []
     by_file = {e["file"]: e for e in old}

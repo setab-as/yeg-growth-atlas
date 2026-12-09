@@ -43,10 +43,28 @@ plt.rcParams.update({
 
 
 def billions(v, _=None):
+    """Format a number of billions as "$NNNB".
+
+    Args:
+        v: Value in billions of dollars.
+        _: Tick position; unused, but matplotlib's formatter passes it.
+
+    Returns:
+        The label, e.g. "$239B".
+    """
     return f"${v:,.0f}B"
 
 
 def finish(fig, title, subtitle, note, name):
+    """Add the title block and footnotes, then save the chart to outputs/charts.
+
+    Args:
+        fig: The matplotlib figure.
+        title: Bold title line.
+        subtitle: Grey line under the title.
+        note: First footnote line (caveats); the data source is added below it.
+        name: File name, e.g. "1_new_homes_near_lines.png".
+    """
     fig.text(0.04, 0.955, title, ha="left", va="top", fontsize=15, fontweight="bold")
     fig.text(0.04, 0.875, subtitle, ha="left", va="top", fontsize=10.5, color=MUTED)
     fig.text(0.04, 0.05, note, ha="left", fontsize=8.5, color=MUTED)
@@ -59,6 +77,7 @@ def finish(fig, title, subtitle, note, name):
 
 
 def near_line_shares():
+    """Chart 1: share of new homes within 800 m of each line, one panel per line."""
     rs = pd.read_csv(OUT / "ring_shares.csv")
     rs = rs[rs["within_m"] == 800]
     new = rs[rs["measure"] == "new_units_gross"].pivot(index="year", columns="group", values="share")
@@ -90,6 +109,7 @@ def near_line_shares():
 
 
 def city_value():
+    """Chart 2: total assessed value as assessed and in 2025 dollars."""
     cw = pd.read_csv(OUT / "citywide_by_year.csv").dropna(subset=["value"])
     fig, ax = plt.subplots(figsize=(8, 4.5))
     fig.subplots_adjust(left=0.11, right=0.97, top=0.78, bottom=0.21)
@@ -114,6 +134,7 @@ def city_value():
 
 
 def vlw_stops():
+    """Chart 3: homes permitted and development-permit homes per VLW stop."""
     f = sorted(OUT.glob("vlw_baseline_*.csv"))[-1]
     b = pd.read_csv(f)
     s = b[b["area_type"] == "vlw_stop"].reset_index(drop=True)  # east to west, station order
@@ -144,6 +165,7 @@ def vlw_stops():
 
 
 def city_units():
+    """Chart 4: homes permitted (up) and demolished (down) each year."""
     cw = pd.read_csv(OUT / "citywide_by_year.csv").dropna(subset=["units_gross"])
     fig, ax = plt.subplots(figsize=(8, 4.5))
     fig.subplots_adjust(left=0.11, right=0.97, top=0.78, bottom=0.21)
@@ -165,6 +187,7 @@ def city_units():
 
 
 def main() -> None:
+    """Make all four charts."""
     near_line_shares()
     city_value()
     vlw_stops()

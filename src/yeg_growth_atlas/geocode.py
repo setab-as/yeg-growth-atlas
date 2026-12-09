@@ -22,6 +22,14 @@ def build_reference(assess: pd.DataFrame) -> dict[str, pd.DataFrame]:
     `assess` needs: house_number, street_name, legal_description, neighbourhood,
     latitude, longitude (strings are fine). Several rows per key (condo units,
     several years) are summarised by the median point.
+
+    Args:
+        assess: Assessment rows with the columns above.
+
+    Returns:
+        Dict of tables, each with lat and lon: "address", "legal", "plan" and
+        "neighbourhood" are indexed by their key; "street" has one row per
+        (street, house number) for the nearest-house method.
     """
     a = pd.DataFrame({
         "addr": [address_key(h, s) for h, s in zip(assess["house_number"], assess["street_name"])],
@@ -35,6 +43,14 @@ def build_reference(assess: pd.DataFrame) -> dict[str, pd.DataFrame]:
     }).dropna(subset=["lat", "lon"])
 
     def centre(col):
+        """Median point of every key in one column.
+
+        Args:
+            col: Key column of `a` ("addr", "legal", "plan" or "hood").
+
+        Returns:
+            lat and lon indexed by key; rows without a key are dropped.
+        """
         return a.dropna(subset=[col]).groupby(col)[["lat", "lon"]].median()
 
     street_pts = (a.dropna(subset=["street", "house_n"])
@@ -50,7 +66,16 @@ def build_reference(assess: pd.DataFrame) -> dict[str, pd.DataFrame]:
 
 
 def _near_house(q: pd.DataFrame, street_pts: pd.DataFrame) -> pd.DataFrame:
-    """Same street, nearest house number within NEAR_HOUSE_MAX."""
+    """Place permits at the nearest house number on the same street.
+
+    Args:
+        q: Parsed permits with street and house_base columns.
+        street_pts: The "street" table from `build_reference`.
+
+    Returns:
+        lat and lon for permits with a house no more than NEAR_HOUSE_MAX
+        numbers away, indexed like `q`; permits without one are left out.
+    """
     q = q.dropna(subset=["street", "house_base"]).copy()
     if q.empty:
         return pd.DataFrame(columns=["lat", "lon"])
@@ -62,10 +87,18 @@ def _near_house(q: pd.DataFrame, street_pts: pd.DataFrame) -> pd.DataFrame:
 
 
 def geocode(permits: pd.DataFrame, ref: dict[str, pd.DataFrame], methods=METHODS) -> pd.DataFrame:
-    """Coordinates for each permit from its address / legal description.
+    """Coordinates for each permit from its address or legal description.
 
-    `permits` needs: address, legal_description, neighbourhood. Returns a frame
-    aligned to permits.index with lat, lon, method (None where nothing matched).
+    Methods are tried in order; each permit keeps the first one that places it.
+
+    Args:
+        permits: Permits with address, legal_description and neighbourhood.
+        ref: Lookup tables from `build_reference`.
+        methods: Method names to try, in order (subset of METHODS).
+
+    Returns:
+        DataFrame aligned to `permits.index` with lat, lon and method
+        (None and NaN where nothing matched).
     """
     p = parse_permit_addresses(permits["address"])
     p["addr"] = [f"{h}|{s}" if h and s else None for h, s in zip(p["house"], p["street"])]
@@ -90,14 +123,35 @@ def geocode(permits: pd.DataFrame, ref: dict[str, pd.DataFrame], methods=METHODS
 
 
 def haversine_m(lat1, lon1, lat2, lon2) -> np.ndarray:
-    """Great-circle distance in metres (accurate to well under 1 m at city scale)."""
+    """Great-circle distance in metres (accurate to well under 1 m at city scale).
+
+    Args:
+        lat1: Latitudes of the first points (degrees).
+        lon1: Longitudes of the first points.
+        lat2: Latitudes of the second points.
+        lon2: Longitudes of the second points.
+
+    Returns:
+        Float array of distances; NaN where any coordinate is missing.
+    """
     lat1, lon1, lat2, lon2 = (np.radians(np.asarray(x, dtype=float)) for x in (lat1, lon1, lat2, lon2))
     a = np.sin((lat2 - lat1) / 2) ** 2 + np.cos(lat1) * np.cos(lat2) * np.sin((lon2 - lon1) / 2) ** 2
     return 2 * 6_371_000 * np.arcsin(np.sqrt(a))
 
 
 def accuracy(true_lat, true_lon, got: pd.DataFrame, within_m: float = 50) -> dict:
-    """Share of permits placed within `within_m` of the true point; unmatched count as misses."""
+    """How many permits were placed close to their true point.
+
+    Args:
+        true_lat: True latitudes.
+        true_lon: True longitudes.
+        got: Output of `geocode` for the same permits, in the same order.
+        within_m: Distance in metres that counts as correct.
+
+    Returns:
+        Dict with "n", "share_within" (unmatched permits count as misses) and
+        "by_method" (a table of count, share within and median error per method).
+    """
     d = haversine_m(true_lat, true_lon, got["lat"], got["lon"])
     ok = np.nan_to_num(d, nan=np.inf) <= within_m
     by = pd.DataFrame({"method": got["method"].fillna("none"), "ok": ok, "d": d})

@@ -21,8 +21,18 @@ def catchments(stops, radius_m: float, name_col: str = "station_name", clip=None
     """Area within `radius_m` of each stop that is closer to it than to any other stop.
 
     Nearest-stop cells (Voronoi) cut to the radius, so stop areas don't overlap
-    and add up to the corridor. `stops` must be in a metric CRS; `clip` (a
-    shapely geometry in the same CRS) cuts off land outside the city.
+    and add up to the corridor.
+
+    Args:
+        stops: GeoDataFrame of stop points in a metric CRS (e.g. EPSG:3400).
+        radius_m: Catchment radius in metres.
+        name_col: Column in `stops` holding the stop name.
+        clip: Optional shapely geometry, same CRS, that cuts off land outside
+            the city.
+
+    Returns:
+        GeoDataFrame, one row per stop in input order, with the name, the
+        catchment polygon and `area_ha`.
     """
     import geopandas as gpd
     import shapely
@@ -43,7 +53,16 @@ def catchments(stops, radius_m: float, name_col: str = "station_name", clip=None
 
 
 def is_new_residential(description) -> bool:
-    """Development permit to build a new building with homes in it (not alterations or additions)."""
+    """Whether a development permit builds a new building with homes in it.
+
+    Args:
+        description: The permit's "Description of Development" text.
+
+    Returns:
+        True for "To construct ..." permits that mention dwellings, houses,
+        housing, apartments or residential use; False for alterations,
+        additions, demolitions, garages and missing text.
+    """
     if not isinstance(description, str):
         return False
     s = description.strip().lstrip("*").strip()
@@ -56,6 +75,12 @@ def stated_dwellings(description) -> float:
     Takes the largest "N Dwellings" / "N units" figure, so secondary suites and
     second buildings in the same permit aren't added (an undercount, not an
     overcount). Single detached = 1, semi-detached or duplex = 2.
+
+    Args:
+        description: The permit's "Description of Development" text.
+
+    Returns:
+        Number of homes as a float, or NaN.
     """
     if not isinstance(description, str):
         return np.nan
@@ -70,7 +95,15 @@ def stated_dwellings(description) -> float:
 
 
 def build_period(year_built) -> pd.Series:
-    """Bin construction years into the periods in BUILD_PERIODS; NaN stays NaN."""
+    """Bin construction years into the periods in BUILD_PERIODS.
+
+    Args:
+        year_built: Construction years (numbers or text).
+
+    Returns:
+        Series of period labels such as "1960_1979"; NaN where the year is
+        missing or unreadable.
+    """
     y = pd.to_numeric(pd.Series(year_built), errors="coerce")
     out = pd.Series(np.nan, index=y.index, dtype=object)
     for lo, hi, label in BUILD_PERIODS:

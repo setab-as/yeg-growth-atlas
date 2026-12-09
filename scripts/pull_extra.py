@@ -35,6 +35,7 @@ HEADERS = {"User-Agent": "yeg-growth-atlas"}
 
 
 def main() -> None:
+    """Download today's OSM LRT features and the City's VLW map KML into data/raw."""
     today = date.today().isoformat()
 
     osm = RAW / "osm" / f"osm_lrt_{today}.json"

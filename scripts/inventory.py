@@ -29,6 +29,11 @@ NOTES = [
 
 
 def main() -> None:
+    """Write docs/DATA.md from the raw files and manifest.
+
+    One row per dataset (pull date, size, rows, columns), a rows-per-year
+    table for datasets with a time column, and the NOTES list.
+    """
     manifest = {e["file"]: e for e in json.loads((RAW / "manifest.json").read_text())}
     lines = [
         "# Data inventory",

@@ -36,10 +36,31 @@ PERIODS = ["before_1960", "1960_1979", "1980_1999", "2000_2014", "2015_on"]
 
 
 def points(df: pd.DataFrame, lat="lat", lon="lon") -> gpd.GeoDataFrame:
+    """Table with lat/lon columns as a point GeoDataFrame.
+
+    Args:
+        df: Rows with latitude and longitude columns.
+        lat: Name of the latitude column.
+        lon: Name of the longitude column.
+
+    Returns:
+        The same rows as points in EPSG:4326.
+    """
     return gpd.GeoDataFrame(df, geometry=gpd.points_from_xy(df[lon], df[lat]), crs=CRS_LONLAT)
 
 
 def accounts_2026(stations, hy) -> pd.DataFrame:
+    """2026 assessment accounts with tax, age, likely-exempt value and station distances.
+
+    Args:
+        stations: The stations layer.
+        hy: hex_year.parquet, used for each hexagon's 2023 likely-exempt share.
+
+    Returns:
+        One row per located account: value, tax_full_rate, res (1/0), period
+        (build period, residential only), value_likely_exempt, and
+        dist_<group> / station_<group> for every line group.
+    """
     cols = ["account_number", "assessed_value", "latitude", "longitude", "assessment_class_1",
             "assessment_class_pct_1", "assessment_class_2", "assessment_class_pct_2",
             "assessment_class_3", "assessment_class_pct_3"]
@@ -62,6 +83,15 @@ def accounts_2026(stations, hy) -> pd.DataFrame:
 
 
 def dev_permits(stations) -> pd.DataFrame:
+    """Approved development permits for new residential buildings, with station distances.
+
+    Args:
+        stations: The stations layer.
+
+    Returns:
+        One row per located permit with date, year, dwellings_stated, address
+        fields, and dist_<group> / station_<group> for every line group.
+    """
     d = read_raw(latest_raw(RAW, "development_permits"),
                  ["row_id", "permit_type", "permit_date", "status", "description_of_development", "address",
                   "neighbourhood", "zoning", "latitude", "longitude"])
@@ -76,7 +106,20 @@ def dev_permits(stations) -> pd.DataFrame:
 
 
 def summarize(a, p, d, area_ha) -> dict:
-    """Snapshot numbers for one area, given the rows that fall inside it."""
+    """Snapshot numbers for one area, given the rows that fall inside it.
+
+    Args:
+        a: 2026 accounts inside the area (from `accounts_2026`).
+        p: Located building permits inside the area.
+        d: Development permits inside the area (from `dev_permits`).
+        area_ha: Land area in hectares.
+
+    Returns:
+        Dict of baseline fields: accounts, homes per hectare, value and tax
+        (totals and per hectare), likely-exempt and residential value shares,
+        age of homes by period, homes permitted by period, and recent
+        development-permit counts. Field meanings are in docs/VLW_BASELINE.md.
+    """
     res = a[a["res"] == 1]
     r = {
         "area_ha": area_ha,
@@ -106,6 +149,7 @@ def summarize(a, p, d, area_ha) -> dict:
 
 
 def main() -> None:
+    """Build the baseline tables and GeoJSON for the VLW stops, corridors and city."""
     pull = latest_raw(RAW, "assessment_current").stem.rsplit("_", 1)[1]
     stations = gpd.read_file(GEO, layer="stations")
     boundary = gpd.read_file(GEO, layer="boundary").to_crs(CRS_METRIC).union_all()

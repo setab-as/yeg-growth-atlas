@@ -42,6 +42,13 @@ def station_key(name: str) -> str:
     Drops accents and non-Latin script (e.g. the Cree syllabics in
     "Wîhkwêntôwin ᐄᐧᐦᑫᐧᐣᑑᐃᐧᐣ/116 Street Stop"), the words stop/station,
     and punctuation.
+
+    Args:
+        name: A station name in any of the sources' spellings.
+
+    Returns:
+        Lower-case ASCII key, mapped through ALIASES where the City's name
+        differs from the reference list (e.g. "government" -> "government centre").
     """
     s = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
     s = s.lower().replace("&", " and ")
@@ -52,7 +59,17 @@ def station_key(name: str) -> str:
 
 
 def ring_label(dist_m, edges=RING_EDGES) -> np.ndarray:
-    """Distance band labels: '0-400', '400-800', '800-1600', '>1600'."""
+    """Distance band label for each distance.
+
+    Args:
+        dist_m: Distances in metres (scalar or array); NaN allowed.
+        edges: Upper edges of the bands, ascending.
+
+    Returns:
+        Object array of labels '0-400', '400-800', '800-1600' or '>1600'
+        (for the default edges); None where the distance is NaN. A distance
+        exactly on an edge goes to the band above it.
+    """
     d = np.asarray(dist_m, dtype=float)
     bounds = (0, *edges)
     labels = [f"{a}-{b}" for a, b in zip(bounds[:-1], bounds[1:])] + [f">{edges[-1]}"]
@@ -63,11 +80,16 @@ def ring_label(dist_m, edges=RING_EDGES) -> np.ndarray:
 
 
 def hex_grid(boundary, res: int = H3_RES):
-    """H3 cells covering a boundary (lon/lat shapely geometry), clipped to it.
+    """H3 cells covering a boundary, clipped to it.
 
-    Returns a GeoDataFrame in EPSG:4326 with `h3`, `area_ha` (clipped area) and
-    `land_share` (clipped / full cell area), so edge cells don't look emptier
-    per hectare than they are.
+    Args:
+        boundary: City outline as a shapely geometry in lon/lat (EPSG:4326).
+        res: H3 resolution; 9 gives cells of about 10 ha.
+
+    Returns:
+        GeoDataFrame in EPSG:4326, one row per cell, with `h3` (cell id),
+        `area_ha` (clipped area) and `land_share` (clipped / full cell area),
+        so edge cells don't look emptier per hectare than they are.
     """
     import geopandas as gpd
     import h3
@@ -90,10 +112,16 @@ def hex_grid(boundary, res: int = H3_RES):
 
 
 def nearest_station(points, stations, name_col: str = "station_name"):
-    """Distance (m) from each point to its nearest station, and that station's name.
+    """Distance from each point to its nearest station, and that station's name.
 
-    `points` and `stations` are GeoDataFrames in any CRS; distances are computed
-    in CRS_METRIC. Returns a DataFrame aligned to `points.index`.
+    Args:
+        points: GeoDataFrame of points, any CRS.
+        stations: GeoDataFrame of stations, any CRS.
+        name_col: Column in `stations` holding the station name.
+
+    Returns:
+        DataFrame aligned to `points.index` with `station` (name) and `dist_m`
+        (metres, measured in CRS_METRIC). Ties keep one station.
     """
     import geopandas as gpd
 
@@ -107,8 +135,18 @@ def nearest_station(points, stations, name_col: str = "station_name"):
 def distances_by_group(points, stations, group_col: str = "group", name_col: str = "station_name"):
     """Nearest-station distance and name for each station group, as wide columns.
 
-    Columns: dist_<group>, station_<group>. One call per group so a point near
-    a Capital station still gets its distance to the nearest Valley Line West stop.
+    One search per group, so a point near a Capital station still gets its
+    distance to the nearest Valley Line West stop.
+
+    Args:
+        points: GeoDataFrame of points, any CRS.
+        stations: GeoDataFrame of stations with a group column.
+        group_col: Column in `stations` naming the line group.
+        name_col: Column in `stations` holding the station name.
+
+    Returns:
+        DataFrame aligned to `points.index` with `dist_<group>` (metres) and
+        `station_<group>` for every group.
     """
     out = pd.DataFrame(index=points.index)
     for grp, s in stations.groupby(group_col):

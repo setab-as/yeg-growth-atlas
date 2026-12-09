@@ -18,6 +18,14 @@ RAW = ROOT / "data" / "raw"
 
 
 def main() -> None:
+    """Download the datasets named on the command line (default: all) and update the manifest.
+
+    A dataset that fails to download is reported on stderr and skipped, so
+    one bad table doesn't stop the rest.
+
+    Raises:
+        SystemExit: If a name isn't in DATASETS.
+    """
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("keys", nargs="*", help=f"datasets to pull (default: all): {', '.join(DATASETS)}")
     args = p.parse_args()

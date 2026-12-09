@@ -1,3 +1,5 @@
+"""Tests for baseline: stop catchments, development-permit parsing and build periods."""
+
 import math
 
 import numpy as np
@@ -7,6 +9,7 @@ from yeg_growth_atlas.baseline import build_period, catchments, is_new_residenti
 
 
 def test_catchments_split_overlap_between_stops():
+    """Two close stops split their overlap evenly and together cover exactly the union of their circles."""
     gpd = pytest.importorskip("geopandas")
     from shapely.geometry import Point
 
@@ -19,6 +22,7 @@ def test_catchments_split_overlap_between_stops():
 
 
 def test_catchments_clip():
+    """Clipping to a half-plane keeps half the circle."""
     gpd = pytest.importorskip("geopandas")
     from shapely.geometry import Point, box
 
@@ -38,6 +42,12 @@ def test_catchments_clip():
     (None, False),
 ])
 def test_is_new_residential(text, expected):
+    """New residential buildings are recognised; alterations, additions, demolitions and garages aren't.
+
+    Args:
+        text: Permit description.
+        expected: Whether it should count as new residential.
+    """
     assert is_new_residential(text) is expected
 
 
@@ -51,6 +61,12 @@ def test_is_new_residential(text, expected):
     ("To construct Apartment Housing.", np.nan),
 ])
 def test_stated_dwellings(text, expected):
+    """Homes are read from the description; secondary suites aren't added.
+
+    Args:
+        text: Permit description.
+        expected: Homes it should give (NaN if not stated).
+    """
     got = stated_dwellings(text)
     if np.isnan(expected):
         assert np.isnan(got)
@@ -59,6 +75,7 @@ def test_stated_dwellings(text, expected):
 
 
 def test_build_period_edges_and_missing():
+    """Years on a period edge land in the right period; missing or bad years give NaN."""
     got = build_period([1959, 1960, 1999, 2014, 2015, None, "x"]).tolist()
     assert got[:5] == ["before_1960", "1960_1979", "1980_1999", "2000_2014", "2015_on"]
     assert all(isinstance(v, float) and np.isnan(v) for v in got[5:])

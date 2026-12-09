@@ -44,6 +44,12 @@ ASSESS_COLS = ["year", "assessed_value", "latitude", "longitude",
 
 
 def assessments() -> pd.DataFrame:
+    """All assessment years in one table: historical (2012–2025) plus current (2026).
+
+    Returns:
+        One row per account per year with year, zoning (historical only),
+        the class columns, numeric value, lat and lon.
+    """
     hist = read_raw(latest_raw(RAW, "assessment_hist"), ["assessment_year", "zoning", *ASSESS_COLS[1:]])
     hist = hist.rename(columns={"assessment_year": "year"})
     cur = read_raw(latest_raw(RAW, "assessment_current"), ASSESS_COLS[1:])
@@ -58,6 +64,11 @@ def assessments() -> pd.DataFrame:
 
 
 def main() -> None:
+    """Build hex_year, permit distances, city-wide totals and ring shares.
+
+    Writes the files listed in the module docstring and prints a summary,
+    including the check of computed tax against the City's bylaw totals.
+    """
     hexes = gpd.read_file(GEO, layer="hexes")
     stations = gpd.read_file(GEO, layer="stations")
     rates = rate_lookup(pd.read_csv(REF / "tax_rates.csv", dtype=str))

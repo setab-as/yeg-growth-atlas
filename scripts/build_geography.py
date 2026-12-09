@@ -45,6 +45,18 @@ OSM_STATIONS = {11969599678: "NAIT/Blatchford Market", 11969957456: "Blatchford 
 
 
 def latest(folder: Path, pattern: str) -> Path:
+    """Newest file matching a pattern (names carry the pull date, so sorting works).
+
+    Args:
+        folder: Folder to search.
+        pattern: Glob pattern, e.g. "vlw_map_*.kml".
+
+    Returns:
+        Path of the last match in name order.
+
+    Raises:
+        SystemExit: If nothing matches, with a hint to run scripts/pull_extra.py.
+    """
     files = sorted(folder.glob(pattern))
     if not files:
         raise SystemExit(f"missing {folder / pattern}: run scripts/pull_extra.py")
@@ -52,6 +64,13 @@ def latest(folder: Path, pattern: str) -> Path:
 
 
 def city_boundary() -> gpd.GeoDataFrame:
+    """City outline, as the union of the current neighbourhoods.
+
+    Returns:
+        (boundary, neighbourhoods): a one-row GeoDataFrame named
+        "City of Edmonton", and the current neighbourhood polygons; both in
+        EPSG:4326.
+    """
     n = read_raw(latest_raw(RAW, "neighbourhoods"))
     n = n[n["effective_end_date"].isna()]
     g = gpd.GeoDataFrame(n, geometry=n["geometry_multipolygon"].map(wkt.loads), crs=CRS_LONLAT)
@@ -64,7 +83,14 @@ def city_boundary() -> gpd.GeoDataFrame:
 
 
 def candidate_points() -> pd.DataFrame:
-    """Station locations from every source, one row per (source, key)."""
+    """Station locations from every source, one row per (source, key).
+
+    Order matters: City stops first, then the City VLW map (KML), then
+    OpenStreetMap, so `stations` keeps the best source for each station.
+
+    Returns:
+        DataFrame with key (from `station_key`), lon, lat and loc_source.
+    """
     rows = []
 
     stops = read_raw(latest_raw(RAW, "lrt_stops"))
@@ -94,6 +120,16 @@ def candidate_points() -> pd.DataFrame:
 
 
 def stations() -> gpd.GeoDataFrame:
+    """Reference station list (data/reference/stations.csv) with a location for each.
+
+    Returns:
+        GeoDataFrame in EPSG:4326, one row per station per line, with the
+        reference columns, lon, lat, loc_source and group. Stations in
+        UNLOCATED_OK are listed on stdout and left out.
+
+    Raises:
+        SystemExit: If any other station has no location.
+    """
     ref = pd.read_csv(REF / "stations.csv", dtype=str, keep_default_na=False)
     ref["key"] = ref["station_name"].map(station_key)
     cand = candidate_points().drop_duplicates("key")  # City first, then KML, then OSM
@@ -111,6 +147,12 @@ def stations() -> gpd.GeoDataFrame:
 
 
 def lines() -> gpd.GeoDataFrame:
+    """LRT lines: open lines from the City's routes table, Valley Line West from the KML.
+
+    Returns:
+        GeoDataFrame in EPSG:4326 with line, status ("open" or
+        "under_construction") and source.
+    """
     r = read_raw(latest_raw(RAW, "lrt_routes"))
     city = gpd.GeoDataFrame(
         {"line": r["lrt_route_name"].replace({"Capital Line": "Capital", "Metro Line": "Metro",
@@ -131,6 +173,20 @@ def lines() -> gpd.GeoDataFrame:
 
 
 def hexes(boundary: gpd.GeoDataFrame, hoods: gpd.GeoDataFrame, st: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    """H3 grid over the city with station distances, rings and neighbourhood.
+
+    Distances are measured from a point inside each (clipped) hexagon.
+
+    Args:
+        boundary: City outline from `city_boundary`.
+        hoods: Neighbourhood polygons from `city_boundary`.
+        st: Stations from `stations`.
+
+    Returns:
+        The `hex_grid` output plus dist_<group> and station_<group> per line
+        group, dist_open (nearest open station), ring_* bands, neighbourhood
+        and planning_district.
+    """
     h = hex_grid(boundary.geometry.iloc[0], H3_RES)
     pts = gpd.GeoDataFrame(geometry=h.to_crs(CRS_METRIC).representative_point(), crs=CRS_METRIC)
     d = distances_by_group(pts, st)
@@ -150,6 +206,7 @@ def hexes(boundary: gpd.GeoDataFrame, hoods: gpd.GeoDataFrame, st: gpd.GeoDataFr
 
 
 def main() -> None:
+    """Build all four layers, write the GeoPackage and print a summary."""
     boundary, hoods = city_boundary()
     st = stations()
     ln = lines()

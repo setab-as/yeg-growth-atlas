@@ -28,6 +28,15 @@ GROUP_LABEL = {"capital_metro": "Capital & Metro lines", "vlse": "Valley Line So
 
 
 def rings(stations: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    """400 m and 800 m buffers around each line group's stations, dissolved.
+
+    Args:
+        stations: The stations layer, with a group column.
+
+    Returns:
+        GeoDataFrame in EPSG:4326, one row per (group, distance), with
+        group, line_label and within_m.
+    """
     rows = []
     m = stations.to_crs(CRS_METRIC)
     for g, s in m.groupby("group"):
@@ -38,9 +47,30 @@ def rings(stations: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
 
 
 def hex_summary(hexes: gpd.GeoDataFrame, hy: pd.DataFrame) -> gpd.GeoDataFrame:
+    """One row per hexagon with the summary fields used on the map.
+
+    Args:
+        hexes: The hexes layer from geography.gpkg.
+        hy: hex_year.parquet from build_measures.py.
+
+    Returns:
+        `hexes` plus 2012 and 2026 value per hectare, real change since 2012
+        (only where the hexagon was built up in 2012), tax at full rates,
+        accounts, new homes by period, the likely-exempt share and the
+        small_edge_cell flag. Field meanings are in docs/MAP_GUIDE.md.
+    """
     y = hy.set_index(["h3", "year"])
 
     def pick(col, year):
+        """One column for one year, indexed by h3.
+
+        Args:
+            col: Column of hex_year.
+            year: Year to take.
+
+        Returns:
+            Series indexed by h3.
+        """
         return y.xs(year, level="year")[col]
 
     h = hexes.set_index("h3")
@@ -66,6 +96,7 @@ def hex_summary(hexes: gpd.GeoDataFrame, hy: pd.DataFrame) -> gpd.GeoDataFrame:
 
 
 def main() -> None:
+    """Write every layer of outputs/yeg_growth_atlas.gpkg, replacing the old file."""
     hexes = gpd.read_file(GEO, layer="hexes")
     stations = gpd.read_file(GEO, layer="stations")
     hy = pd.read_parquet(PROC / "hex_year.parquet")
