@@ -16,6 +16,16 @@ ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
 OUT = ROOT / "docs" / "DATA.md"
 
+# Hand-written observations kept with the generated tables. Edit here, not in DATA.md.
+NOTES = [
+    "- Assessment year N values property as of July 1 of N−1. The historical table stops at 2025; 2026 is the current-year table.",
+    "- Assessment rows per year match the live API counts checked on 2026-12-08.",
+    "- Building permits: share of **units** on permits with coordinates is 80–95% for 2009–2024 but ~50% for 2025–2026; the address geocoder (M3) fills the gap.",
+    "- Development permits roughly halve from 2019 (≈13k → ≈6–7k a year). Likely a change in what the City records or publishes, not a real drop; check before using counts across 2018/2019.",
+    "- LRT tracks / routes have only 3 rows each; check in M2 whether Valley Line West is included, else digitise it from the City's project maps.",
+    "- CSV headers are display names; read through `opendata.read_raw` (snake_case).",
+]
+
 
 def main() -> None:
     manifest = {e["file"]: e for e in json.loads((RAW / "manifest.json").read_text())}
@@ -55,6 +65,7 @@ def main() -> None:
                   "|---|" + "---|" * len(table.columns)]
         for y, row in table.iterrows():
             lines.append(f"| {y} | " + " | ".join(f"{v:,}" for v in row) + " |")
+    lines += ["", "## Notes", "", *NOTES]
     OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"wrote {OUT}")
 

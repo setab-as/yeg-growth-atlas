@@ -10,14 +10,14 @@ Using free City of Edmonton open data, this project measures:
 
 The results are published as an ArcGIS Online map. The numbers are measured, not causal: they show where growth and tax value are, not that the LRT caused them.
 
-**Status:** plan approved, building not started. See [`docs/PLAN.md`](docs/PLAN.md).
+**Status:** M1 done: all City datasets pulled and inventoried; next is M2 (hexes and station rings). See [`docs/PLAN.md`](docs/PLAN.md).
 
 ## Roadmap
 
 | # | Step | Status |
 |---|---|---|
-| M0 | Plan approved; repo set up | Plan approved |
-| M1 | Data pull | Not started |
+| M0 | Plan approved; repo set up | Done |
+| M1 | Data pull | Done 2026-12-08 (see `docs/DATA.md`) |
 | M2 | Geography (hexes, station rings) | Not started |
 | M3 | Address geocoder for building permits | Not started |
 | M4 | Measures | Not started |
