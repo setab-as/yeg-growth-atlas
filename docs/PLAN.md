@@ -25,10 +25,10 @@ What it never claims: that the LRT *caused* any of it, or that high tax per hect
 | Land Parcels (Point) | `dm3i-bp8w` | current | parcel | extra address points |
 | LRT Stations and Stops | `fhxi-cnhe` | current, 54 stops | point | station rings |
 | LRT Routes / Tracks | `rpjw-4jft` / `8r95-rjy4` | current | line | map |
-| City boundary, neighbourhoods | (find ids in M1) | current | polygon | hex clipping, labels |
+| City boundary, neighbourhoods | `65fr-66s6` (boundary = union of 407 neighbourhoods) | current | polygon | hex clipping, labels |
 | Historical tax rates | edmonton.ca PDFs (`COE_Historical_Tax_Rates.pdf`, yearly rate bylaws) | 2012–2026 | rate per tax class | assessed value → tax dollars |
 
-Station opening dates and VLW stop locations aren't in the open data: `docs/STATIONS.md`, one row per stop, a source link per date. If VLW stops aren't in `fhxi-cnhe`, take them from the City's VLW project maps.
+Station opening dates and VLW stop locations aren't in the open data: `docs/STATIONS.md`, one row per stop, a source link per date. VLW stops and track come from the City's VLW project map (KML); NAIT/Blatchford Market and Blatchford Gate from OpenStreetMap.
 
 ## 3. Method
 
@@ -82,9 +82,9 @@ Station opening dates and VLW stop locations aren't in the open data: `docs/STAT
 
 | # | Step | Done when |
 |---|---|---|
-| M0 | Plan approved; repo set up | This plan approved; GitHub repo created; first commit |
-| M1 | Data pull | `scripts/pull.py` caches every dataset with pull date; row counts per year in `docs/DATA.md`; `STATIONS.md` and tax-rate CSV with sources |
-| M2 | Geography | H3 grid clipped to city, rings, station/line attributes; tests |
+| M0 (done) | Plan approved; repo set up | This plan approved; GitHub repo created; first commit |
+| M1 (done) | Data pull | `scripts/pull.py` caches every dataset with pull date; row counts per year in `docs/DATA.md`; `STATIONS.md` and tax-rate CSV with sources |
+| M2 (done) | Geography | H3 grid clipped to city, rings, station/line attributes; tests |
 | M3 | Geocoder | Address normaliser + matcher; accuracy on development permits meets the pre-set threshold; building-permit match rate by year/ring |
 | M4 | Measures | Value/tax per ha by hex-year; units by hex-year; ring shares by year/line; tests with small synthetic tables |
 | M5 | VLW baseline | Dated CSV + GeoJSON + write-up section |

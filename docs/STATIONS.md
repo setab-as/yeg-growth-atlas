@@ -1,9 +1,14 @@
 # LRT stations and dates
 
 Station list: `data/reference/stations.csv` (one row per station per line, with source).
-Coordinates come from the City's LRT Stations and Stops dataset (`fhxi-cnhe`), matched by name in M2.
+Locations (built by `scripts/build_geography.py`):
 
-**Source quality.** First pass from Wikipedia (pulled 2026-12-08). Where pages disagree on the day, only the month is recorded. Before these dates are used in any chart, the line-level dates below should be checked against a primary source (City of Edmonton news release or council minutes) and the source column updated. Valley Line West stop names and count (16 vs 17, "Groat Road") need checking against the City's VLW project maps.
+- Capital, Metro (existing) and Valley Line SE: City LRT Stations and Stops (`fhxi-cnhe`), midpoint of the two platforms.
+- NAIT/Blatchford Market and Blatchford Gate: OpenStreetMap nodes 11969599678 and 11969957456.
+- Valley Line West (16 stops): the City's VLW project map (Google My Maps embedded on edmonton.ca/valleylinewest, exported as KML). "Groat Road" on some maps is a bridge, not a stop.
+- NAIT (temporary), 2015–2024: no published location; not mapped.
+
+**Source quality.** First pass from Wikipedia (pulled 2026-12-08). Where pages disagree on the day, only the month is recorded. Before these dates are used in any chart, the line-level dates below should be checked against a primary source (City of Edmonton news release or council minutes) and the source column updated.
 
 The atlas is descriptive, so it only needs dates to label lines on the map and to mark "before/after opening" on charts. Day-level precision doesn't matter; month does.
 

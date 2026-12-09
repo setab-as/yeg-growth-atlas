@@ -46,5 +46,5 @@ Source: City of Edmonton Open Data, Open Government Licence – Edmonton.
 - Assessment rows per year match the live API counts checked on 2026-12-08.
 - Building permits: share of **units** on permits with coordinates is 80–95% for 2009–2024 but ~50% for 2025–2026; the address geocoder (M3) fills the gap.
 - Development permits roughly halve from 2019 (≈13k → ≈6–7k a year). Likely a change in what the City records or publishes, not a real drop; check before using counts across 2018/2019.
-- LRT tracks / routes have only 3 rows each; check in M2 whether Valley Line West is included, else digitise it from the City's project maps.
+- LRT routes / tracks (3 rows) cover Capital, Metro and Valley Line SE only. The City stop table has 54 platform points (2 per station) and lacks NAIT/Blatchford Market, Blatchford Gate and all of Valley Line West. Those come from OpenStreetMap and the City's VLW project map (KML) via `scripts/pull_extra.py`.
 - CSV headers are display names; read through `opendata.read_raw` (snake_case).
