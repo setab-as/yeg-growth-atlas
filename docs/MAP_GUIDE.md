@@ -4,6 +4,7 @@ Everything the map needs is in one file, `outputs/yeg_growth_atlas.gpkg` (about 
 
 ```powershell
 python scripts/build_measures.py
+python scripts/vlw_baseline.py
 python scripts/export_arcgis.py
 ```
 
@@ -22,6 +23,7 @@ All layers are in EPSG:4326 (WGS84). Set the map's coordinate system to **NAD83 
 | `hexes` | polygon | 7,795 H3 hexagons (~10 ha) with summary fields (below). One row per hexagon |
 | `hex_year` | polygon | One row per hexagon × year with data (2009–2026), for the time slider |
 | `permits` | point | 90,419 building permits that add or remove homes. `units` (negative = demolition) |
+| `vlw_baseline` | polygon | The 16 Valley Line West stop areas (800 m, nearest stop) with the 2026 baseline fields. Field meanings in `docs/VLW_BASELINE.md` |
 
 ### `hexes` fields
 
@@ -63,6 +65,8 @@ Assessment years run 2012–2026 (year N values the property on July 1 of N−1)
 - Alternative: `permits` points sized by `units`, same time settings, to show individual projects.
 
 **3. Change since 2012.** `hexes`, `value_real_chg_pct_2012_2026`, **diverging** ramp centred on 0 (Manual Interval breaks, e.g. −50, −20, −5, 5, 20, 50, 100), so colour means above or below 2012 in real dollars.
+
+**4. Valley Line West baseline.** Layer `vlw_baseline`, Graduated Colors on `residential_accounts_per_ha` or `units_gross_2016_2026`. Hatch or outline stops where `share_within_800m_of_open_line` > 0.5 (downtown, already served). Pop-ups: `units_gross_2024_2026`, `dp_dwellings_stated_2023_2026`, `res_built_1960_1979_share`.
 
 **LRT styling.**
 - `lines`: solid for `status = open`, dashed for `under_construction` (Symbology → Unique Values on `status`).

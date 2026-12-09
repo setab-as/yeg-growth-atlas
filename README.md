@@ -12,7 +12,7 @@ The end result will be an ArcGIS Online map: a hexagon heat map with a time slid
 
 These numbers are measured, not causal. They show where growth and tax value are, not that the LRT caused them. A causal study is a possible later step; if I do it, I'll pre-register the rules before looking at the results, as I did in my last project.
 
-**Status:** M4 done. I've calculated assessed value, municipal tax and new homes for every hexagon and year, and the share of new homes near each LRT line. I checked my tax totals against the City's own bylaws: they come out 12–13% high because the open data includes tax-exempt property like hospitals and universities, so I label the tax as "at full rates" and flag the areas most affected. Everything for the map is in one GeoPackage, which I'll use to build the map myself in ArcGIS Pro ([`docs/MAP_GUIDE.md`](docs/MAP_GUIDE.md)). Next is M5: the Valley Line West baseline.
+**Status:** M5 done. I've saved a dated snapshot of the Valley Line West corridor before it opens: homes, value, tax, age of buildings, new homes permitted each year, and the development permits already approved, for each of the 16 stops ([`docs/VLW_BASELINE.md`](docs/VLW_BASELINE.md)). Beyond the stops that overlap the existing lines downtown, the corridor has about 6% of the city's homes and gets about 6% of its new ones. Next is M6: I build the map in ArcGIS Pro from the GeoPackage ([`docs/MAP_GUIDE.md`](docs/MAP_GUIDE.md)).
 
 ## Roadmap
 
@@ -23,8 +23,8 @@ These numbers are measured, not causal. They show where growth and tax value are
 | M2 | Geography: hexagons and station rings | Done |
 | M3 | Address matcher for building permits | Done: 96.9% within 50 m on the test set |
 | M4 | Measures: value, tax and new homes per hectare | Done |
-| M5 | Valley Line West baseline | Next |
-| M6 | Map in ArcGIS Pro, shared to ArcGIS Online | Not started |
+| M5 | Valley Line West baseline | Done |
+| M6 | Map in ArcGIS Pro, shared to ArcGIS Online | Next |
 | M7 | Write-up | Not started |
 
 ## Try it
@@ -41,6 +41,7 @@ python scripts/inventory.py           # writes docs/DATA.md
 python scripts/build_geography.py     # data/processed/geography.gpkg
 python scripts/geocode_permits.py fill   # places permits with no coordinates
 python scripts/build_measures.py      # value, tax and new homes by hexagon and year
+python scripts/vlw_baseline.py        # dated Valley Line West snapshot
 python scripts/export_arcgis.py       # outputs/yeg_growth_atlas.gpkg for ArcGIS Pro
 ```
 

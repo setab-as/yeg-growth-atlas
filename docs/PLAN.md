@@ -74,6 +74,12 @@ Station opening dates and VLW stop locations aren't in the open data: `docs/STAT
 
 **VLW baseline**
 - Corridor = 800 m around VLW stops. 2026 snapshot: accounts, residential units (from assessment), value and tax per ha, units added 2009–2026 by year, development permits approved but not built. Saved as a dated CSV + GeoJSON and a section of the write-up.
+- **Done in M5 (2026-12-08), with changes:**
+  - Stop areas are nearest-stop cells cut to 800 m, so they don't overlap.
+  - A "stops beyond existing lines" row covers the 13 stops west of 116 Street; the downtown stops already sit in existing-line catchments.
+  - "Approved but not built" can't be told from open data, so the pipeline is *approved development permits for new residential buildings, 2023–2026*. Homes are read from the permit description.
+  - Adds age of homes (`year_built`).
+  - Results and caveats are in `docs/VLW_BASELINE.md`.
 
 ## 4. Outputs
 
@@ -109,7 +115,7 @@ Station opening dates and VLW stop locations aren't in the open data: `docs/STAT
 | M2 (done) | Geography | H3 grid clipped to city, rings, station/line attributes; tests |
 | M3 (done) | Geocoder | Address normaliser + matcher; accuracy on development permits meets the pre-set threshold; building-permit match rate by year/ring |
 | M4 (done) | Measures | Value/tax per ha by hex-year; units by hex-year; ring shares by year/line; tests with small synthetic tables |
-| M5 | VLW baseline | Dated CSV + GeoJSON + write-up section |
+| M5 (done) | VLW baseline | Dated CSV + GeoJSON + write-up section (`docs/VLW_BASELINE.md`) |
 | M6 | Map | ArcGIS Online map + Dashboard/StoryMap, captions with caveats |
 | M7 | Write-up | `WRITEUP.md`, README status, links |
 

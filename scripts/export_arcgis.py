@@ -3,7 +3,7 @@
     python scripts/export_arcgis.py
 
 Output: outputs/yeg_growth_atlas.gpkg with layers
-    boundary, lines, stations, station_rings, hexes, hex_year, permits
+    boundary, lines, stations, station_rings, hexes, hex_year, permits, vlw_baseline
 and outputs/*.csv tables. Field meanings are in docs/MAP_GUIDE.md.
 """
 
@@ -101,6 +101,10 @@ def main() -> None:
             "work_type", "address", "neighbourhood", "loc_method", "dist_capital_metro", "dist_vlse", "dist_vlw"]
     gpd.GeoDataFrame(p[cols], geometry=gpd.points_from_xy(p["lon"], p["lat"]), crs=CRS_LONLAT) \
         .to_file(GPKG, layer="permits", driver="GPKG")
+
+    vlw = sorted(OUT.glob("vlw_baseline_*.geojson"))
+    if vlw:  # from scripts/vlw_baseline.py
+        gpd.read_file(vlw[-1]).to_file(GPKG, layer="vlw_baseline", driver="GPKG")
 
     print(f"wrote {GPKG} ({GPKG.stat().st_size / 1e6:.0f} MB): hexes {len(hs):,}, hex_year {len(t):,}, "
           f"permits {len(p):,}, stations {len(st)}")
