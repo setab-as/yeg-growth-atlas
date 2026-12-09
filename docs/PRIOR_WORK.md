@@ -24,7 +24,15 @@ Checked against the source text on 2026-12-08:
   - Bylaw 11644 (1997) keeps student dormitories taxable.
   - Before 2005, commercial and retail space on the U of A campus was taxable; a cafeteria exemption case followed.
 - How this fits the atlas: in 2020–2021 the open data's assessed value is about $13B above the City's taxable total, and computed tax at full rates is 12–13% above the actual levy. So the open data includes much of the exempt property, but probably not all of the ~$20B.
-- Suggested but not yet checked: City page https://www.edmonton.ca/residential_neighbourhoods/property_tax_assessment/tax-exemptions-relief (returned 502); *Governors of the University of Alberta v Edmonton (City)*, 2022 ABKB 725 (decommissioned residence used for police training); Community Organization Property Tax Exemption Regulation, Alta Reg 281/1998; Alberta Municipal Affairs property tax exemptions guide (2005).
+- **City of Edmonton, *Tax Exemptions and Relief*** (https://www.edmonton.ca/residential_neighbourhoods/property_tax_assessment/tax-exemptions-relief, read 2026-12-08):
+  - Exemptions may cover property held by charitable non-profits, religious bodies, schools/colleges/universities, hospitals and health-region facilities, and community associations.
+  - Property owned by other orders of government is exempt and handled through grants in lieu of taxes. So federal and provincial land shows up in the assessment data but pays no City tax; the City gets a grant instead, which this atlas doesn't count.
+  - "Held" includes owning the property or holding it under a lease, licence or permit.
+- ***Governors of the University of Alberta v Edmonton (City)*, 2022 ABKB 725** (read via the QUT case summary, December 2022; full text on CanLII):
+  - A closed U of A residence licensed to the Edmonton Police Service for tactical training was ruled **taxable**.
+  - The court held that the "educational purposes" in s.362(1)(d) must be the university's own. A third party's use of university land doesn't qualify.
+  - For the atlas: not all land the U of A owns is exempt, so zoning-based flags like `likely_exempt_share_2023` are approximate.
+- Not yet checked: Community Organization Property Tax Exemption Regulation, Alta Reg 281/1998; Alberta Municipal Affairs property tax exemptions guide (2005).
 
 ## Value per acre / tax per hectare
 
