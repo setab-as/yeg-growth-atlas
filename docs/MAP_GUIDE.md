@@ -77,6 +77,57 @@ Assessment years run 2012–2026 (year N values the property on July 1 of N−1)
 - `ring_shares.csv`: share of the city's new homes within 400/800 m of each line group, by year (`measure` = `new_units_gross` or `new_units_gross_excl_downtown`), plus baselines: share of land (`land_area_ha`) and of 2012 homes (`residential_accounts_2012`).
 - `citywide_by_year.csv`: city totals per year, including the City's own published tax totals for 2020 and 2021 as a check.
 
+## Publish online and build the StoryMap
+
+Pro → ArcGIS Online → StoryMap. The data never needs to go through GitHub.
+
+**Before you start**
+- Sign in to ArcGIS Pro with the ArcGIS Online account you'll publish from (top right of Pro). A U of A or class account works if it has publisher rights. Making items **public** may be turned off by the organization's admin. If so, share to the organization and ask the admin or instructor.
+- Hosted layers use a small amount of storage credits. About 60 MB of data should be fine, but check your account's credits.
+
+**1. Prepare in Pro**
+- Copy the layers you'll publish into the project geodatabase (**Feature Class to Geodatabase**), so the GeoPackage stays a clean rebuildable output.
+- Give fields readable aliases (Fields view), e.g. `value_per_ha_2026` → "Assessed value per ha (2026)".
+- Set pop-ups (right-click layer → Configure Pop-ups) and put the caveats below in each map's description.
+- One map per story section works best:
+  - **Value**: map 1
+  - **Growth over time**: map 2, time-enabled
+  - **Change**: map 3
+  - **VLW baseline**: map 4
+  - The LRT layers go in every map.
+
+**2. Share from Pro**
+- For each map: **Share** tab → **Web Map**. This publishes the map and its layers as hosted feature layers.
+- Fill in summary, tags and the sources line. Set sharing to Everyone, or to your organization.
+- Click **Analyze** first and fix any errors. Warnings like "layer is not time-aware in web" are worth reading.
+- Time settings on `hex_year` and `permits` carry over, so the web map gets a time slider.
+- To reuse one layer in several maps, publish it once with **Share As Web Layer** (Feature layer). Then add it to the other web maps in ArcGIS Online's Map Viewer instead of publishing it again.
+
+**3. Check in ArcGIS Online**
+- Open each web map in Map Viewer.
+- Check symbology, pop-ups, time slider and legend.
+- Set the starting extent to Edmonton.
+
+**4. Build the StoryMap**
+- In ArcGIS Online: app launcher → **ArcGIS StoryMaps** → New story.
+- Add each web map as a **Map** block.
+- Use a **Sidecar** (map fixed, text scrolling past it) for the main sections.
+- Use a **Swipe** for 2012 vs 2026.
+
+**Suggested outline**
+
+| Section | Content | Uses |
+|---|---|---|
+| 1. Intro | What the atlas measures and what it doesn't (descriptive, not causal) | Text, city overview map |
+| 2. Where the value is | Value per hectare; downtown, WEM and the U of A stand out | Map 1 (2D or the 3D scene) |
+| 3. Has it grown? | Real value per hectare 2012 → 2026 is flat-to-falling for the median hexagon | Map 3, or a swipe 2012 vs 2026 |
+| 4. Where new homes go | Time slider of new homes 2009–2026 | Map 2 |
+| 5. Near the LRT? | Share of new homes within 800 m of each line vs its share of land and homes | Chart from `ring_shares.csv` (image) + map with rings |
+| 6. Valley Line West before it opens | Stop-by-stop baseline, pipeline projects | Map 4 + table from `docs/VLW_BASELINE.md` |
+| 7. Limits and sources | Caveats below, data sources, link to the GitHub repo | Text |
+
+For charts, insert images (I can make PNG charts from the CSVs). Or build a chart in Pro (right-click layer → Create Chart) and screenshot it.
+
 ## Caveats to put on the map
 
 Copy these into the map description or pop-ups:
