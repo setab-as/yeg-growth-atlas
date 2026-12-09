@@ -44,6 +44,7 @@ The corridors overlap downtown, so these rows don't add up.
 - Across the whole corridor, new homes permitted per year ranged from about 150 (2009) to 1,850 (2025).
 - Development permits approved since 2020 include **34 projects of 20+ homes (about 5,600 homes stated)**. Most are downtown (Alex Decoteau, NorQuest, MacEwan Arts). Seven are around Jasper Place, plus one each near Meadowlark, Lewis Farms and West Edmonton Mall.
 - The Misericordia stop area is 39% likely-exempt value (the hospital), so its tax per hectare at full rates overstates what is paid.
+- Tax figures are revenue only. The cost of servicing the land isn't included (see `PLAN.md` section 9).
 
 ## Comparing after opening
 

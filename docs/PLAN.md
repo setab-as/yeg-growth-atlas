@@ -147,6 +147,21 @@ Stack: pandas, geopandas, shapely, pyproj, h3, rapidfuzz, requests, pytest. ArcG
 - City of Edmonton: annual net-new-dwellings / growth monitoring reports; property assessment heat map (total values, not per hectare); historical tax rates.
 - Tax-per-acre "value per acre" studies elsewhere (Urban3 and similar). No Edmonton per-hectare study found in a first search; check again.
 
-## 9. Optional appendix: causal study
+## 9. Not included, maybe later: cost of servicing land
+
+Tax per hectare is revenue only. The City publishes no servicing cost per property, so the atlas doesn't net costs off and never calls tax per hectare a return.
+
+If added later (decided 2026-12-08 to leave it out for now):
+- **Sources found in City open data:**
+  - Road Network (`9j8t-zm52`, current)
+  - Curb and Sidewalk (`4feb-tv8p`, last updated 2021)
+  - LED Streetlights (map view `9xmi-y7kn`)
+  - Drainage pipe segments (`bh8y-pn5j`)
+- **What's tax-funded:** water mains are EPCOR's and not in City open data. Water, sewer and drainage are paid from utility rates, not property tax. So compare tax only with roads, sidewalks, streetlights, alleys and parks.
+- **Step 1:** physical amounts per hectare and per $1,000 of tax (lane-km, sidewalk km, streetlights).
+- **Step 2 (optional):** rough yearly renewal cost from City asset replacement values and lifespans, if published, labelled as an estimate.
+- **Never covered:** police, fire, transit and other services can't be tied to land.
+
+## 10. Optional appendix: causal study
 
 Kept from the earlier draft, only if the atlas is done and there's time: event study of units near Valley Line SE stops vs future VLW stops, pre-registered in `docs/PREREG.md` before looking at post-2015 data near VLSE, with randomization inference over placebo station sets. Until then, the atlas reports VLSE-area numbers descriptively and says so.
