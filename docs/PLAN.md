@@ -44,7 +44,7 @@ Station opening dates and VLW stop locations aren't in the open data: `docs/STAT
 - Real terms: also report values in 2026 dollars (Alberta CPI) so the 2015–2022 flat period reads correctly.
 
 **New housing**
-- Building permits carry coordinates for most rows, but not all. Share of **units** on permits with coordinates (pull of 2026-12-08): 80–95% for 2009–2024, only **50% in 2025 and 48% in 2026**. The missing ones lean towards big projects, so without filling them recent growth would be undercounted and misplaced.
+- Building permits carry coordinates for most rows, but not all. Share of **units** on permits with coordinates (pull of 2026-12-08): 80–95% for 2009–2024, only **50% in 2025 and 48% in 2026**. Without filling them, recent growth would be undercounted by about half. (Earlier draft said the missing ones lean towards big projects; checked in M3, that's wrong for 2025–2026: missing permits average 2.3 units vs 5.2 for located ones, mostly single houses in new subdivisions. Across all years they average 3.6 vs 2.0.)
 - Fill missing coordinates by matching to assessment address points (2012–2026 assessments, all years pooled). Methods, in order; each result records which one was used:
   1. exact address (house number + street);
   2. legal description (Plan / Block / Lot or Plan / Unit), normalised across the two spellings;
