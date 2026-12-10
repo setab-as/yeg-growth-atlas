@@ -14,6 +14,7 @@ Publishing to GitHub Pages is in docs/WEB_MAP.md.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 from datetime import date
@@ -97,6 +98,42 @@ def neighbourhoods() -> gpd.GeoDataFrame:
     return n.to_crs("EPSG:4326")
 
 
+def version_stamp(folder: Path) -> str:
+    """Short hash of the page files and today's date, used to bust browser caches.
+
+    GitHub Pages lets browsers keep files for 10 minutes; a new stamp in the
+    page's links makes them fetch the new copies at once.
+
+    Args:
+        folder: The web/ folder.
+
+    Returns:
+        Eight hex characters.
+    """
+    h = hashlib.sha1(date.today().isoformat().encode())
+    for f in sorted(folder.iterdir()):
+        if f.is_file():
+            h.update(f.read_bytes())
+    return h.hexdigest()[:8]
+
+
+def stamp_version(index: Path, version: str) -> None:
+    """Add ?v=<version> to the page's own script and stylesheet links.
+
+    app.js reads the stamp from its URL and adds it to the data URLs too.
+
+    Args:
+        index: The copied index.html.
+        version: Stamp from `version_stamp`.
+    """
+    html = index.read_text(encoding="utf-8")
+    for name in ('href="style.css"', 'src="app.js"'):
+        if name not in html:
+            raise SystemExit(f"{name} not found in {index}")
+        html = html.replace(name, f'{name[:-1]}?v={version}"')
+    index.write_text(html, encoding="utf-8")
+
+
 def write(name: str, feats: list[dict]) -> None:
     """Write one GeoJSON file into the site's data folder and report its size.
 
@@ -119,6 +156,7 @@ def main() -> None:
     for f in WEB.iterdir():
         if f.is_file():
             shutil.copy2(f, SITE / f.name)
+    stamp_version(SITE / "index.html", version_stamp(WEB))
     print(f"building {SITE}")
 
     write("hexes", features(hexes(), HEX_PROPS, drop_zero=[f"u{y}" for y in YEARS]))
