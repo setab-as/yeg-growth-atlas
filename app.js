@@ -16,24 +16,30 @@ const LINE_COLOURS = { Capital: "#0081BC", Metro: "#FF0000", "Valley Line SE": "
 // Colour scales. Sequential = one hue, light to dark; diverging = two hues around a grey middle.
 const PURPLES6 = ["#dadaeb", "#bcbddc", "#9e9ac8", "#807dba", "#6a51a3", "#4a1486"];
 const LOW_GREY = "#5e6166";
+// Areas with no assessed property, and (change view) areas built up only after 2012: plain darks that
+// sit just above the basemap, so gaps read as deliberate.
+const EMPTY = "#2a2c30";
+const NEW_SINCE = "#45484e";
+const hasValue = [">", ["coalesce", ["get", "v"], 0], 0];
 
 const VIEWS = {
   value: {
     title: "Assessed value per hectare, 2026",
     note: (u) => `Assessment as of July 1, 2025. Per hectare of the whole ${u}, roads and parks included.`,
-    filter: [">", ["coalesce", ["get", "v"], 0], 0],
-    colour: ["step", ["get", "v"], LOW_GREY, 1e6, PURPLES6[0], 3e6, PURPLES6[1], 5e6, PURPLES6[2],
-      7e6, PURPLES6[3], 10e6, PURPLES6[4], 20e6, PURPLES6[5]],
-    legend: [[LOW_GREY, "under $1M"], [PURPLES6[0], "$1–3M"], [PURPLES6[1], "$3–5M"], [PURPLES6[2], "$5–7M"],
+    filter: null,
+    colour: ["case", hasValue, ["step", ["get", "v"], LOW_GREY, 1e6, PURPLES6[0], 3e6, PURPLES6[1], 5e6, PURPLES6[2],
+      7e6, PURPLES6[3], 10e6, PURPLES6[4], 20e6, PURPLES6[5]], EMPTY],
+    legend: [[EMPTY, "No assessed property (parks, river valley, roads)"], [LOW_GREY, "under $1M"], [PURPLES6[0], "$1–3M"], [PURPLES6[1], "$3–5M"], [PURPLES6[2], "$5–7M"],
       [PURPLES6[3], "$7–10M"], [PURPLES6[4], "$10–20M"], [PURPLES6[5], "$20M and up"]],
   },
   change: {
     title: "Change in value per hectare since 2012, after inflation",
-    note: (u) => `2012 to 2026, in 2025 dollars. Only ${u}s that were already built up in 2012.`,
-    filter: ["has", "c"],
-    colour: ["step", ["get", "c"], "#b35806", -50, "#e08214", -20, "#fdb863", -5, "#8d9095",
-      5, "#d8daeb", 20, "#b2abd2", 50, "#8073ac", 100, "#542788"],
-    legend: [["#b35806", "fell more than 50%"], ["#e08214", "fell 20–50%"], ["#fdb863", "fell 5–20%"],
+    note: (u) => `2012 to 2026, in 2025 dollars. Change is measured only where the ${u} was already built up in 2012.`,
+    filter: null,
+    colour: ["case", ["has", "c"], ["step", ["get", "c"], "#b35806", -50, "#e08214", -20, "#fdb863", -5, "#8d9095",
+      5, "#d8daeb", 20, "#b2abd2", 50, "#8073ac", 100, "#542788"], hasValue, NEW_SINCE, EMPTY],
+    legend: [[EMPTY, "No assessed property (parks, river valley, roads)"], [NEW_SINCE, "Built up after 2012"],
+      ["#b35806", "fell more than 50%"], ["#e08214", "fell 20–50%"], ["#fdb863", "fell 5–20%"],
       ["#8d9095", "within 5%"], ["#d8daeb", "rose 5–20%"], ["#b2abd2", "rose 20–50%"],
       ["#8073ac", "rose 50–100%"], ["#542788", "more than doubled"]],
   },
@@ -259,6 +265,10 @@ function stop() {
 
 function areaPopup(p) {
   if (unit === "hood") return hoodPopup(p);
+  if (!(p.v > 0) && !p.h && view !== "homes") {
+    return popup(p.n || "Hexagon", [["Assessed property (2026)", "none"]],
+      `Hexagon of ${num(p.a)} ha: parks, river valley, roads or land counted in a neighbouring hexagon.`);
+  }
   const rows = [
     ["Assessed value per ha (2026)", money(p.v)],
     ["Municipal tax per ha at full rates (2026)", money(p.t)],
