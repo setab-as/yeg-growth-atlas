@@ -6,7 +6,7 @@
   <title>Edmonton growth atlas</title>
   <meta name="description" content="Assessed value per hectare, new homes and the LRT in Edmonton, 2009–2026, from City of Edmonton open data.">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-  <link rel="stylesheet" href="style.css?v=8c0c1e9b">
+  <link rel="stylesheet" href="style.css?v=d2a4f50b">
 </head>
 <body>
   <div id="map" role="region" aria-label="Map of Edmonton"></div>
@@ -52,8 +52,10 @@
         <div class="lg-row"><span class="ring"></span>800 m from a station</div>
       </div>
 
-      <p class="caveat"><strong>Measured, not caused.</strong> These maps show where value and new homes are, not why.
-        Tax is at full municipal rates, with tax-exempt property included, so it isn't tax actually paid.
+      <p class="caveat"><strong>About these numbers.</strong> The maps describe where value and new homes are and how
+        they have changed. They don't explain the reasons.
+        Tax is worked out at full municipal rates and includes property that is exempt in reality, such as the
+        university and hospitals, so real bills are lower in places.
         Servicing costs aren't counted. Click an area or stop for details.</p>
 
       <details>
@@ -64,7 +66,7 @@
           contributors (ODbL) and the City's project map. Basemap © OpenStreetMap contributors © CARTO.</p>
         <p>Hexagons are H3 resolution 9 (about 10 ha), clipped to the city. Neighbourhoods are the City's current
           boundaries (407), used for every year. Per hectare means per hectare of the whole hexagon or neighbourhood,
-          roads and parks included. Homes are units on building permits, not completed homes.
+          roads and parks included. Homes are units approved on building permits; some may not be built yet.
           <span id="built"></span></p>
         <p><a href="https://github.com/setab-as/yeg-growth-atlas">Code and full method on GitHub</a></p>
       </details>
@@ -72,6 +74,6 @@
   </aside>
 
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-  <script src="app.js?v=8c0c1e9b"></script>
+  <script src="app.js?v=d2a4f50b"></script>
 </body>
 </html>
