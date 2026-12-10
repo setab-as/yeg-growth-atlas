@@ -1,0 +1,273 @@
+// Edmonton growth atlas web map. Data: data/*.geojson, built by scripts/export_web.py.
+// Short property keys (see HEX_PROPS / VLW_PROPS in export_web.py):
+//   hexes: n neighbourhood, a area_ha, v value/ha 2026, t tax/ha 2026 at full rates,
+//          c real % change 2012-2026, x likely-exempt share 2023, h homes 2016-2026, u<year> homes that year
+//   vlw:   n stop, a area_ha, d homes/ha, v value/ha, h homes 2016-26, h3 homes 2024-26,
+//          dp homes on approved DPs 2023-26, old share built 1960-79, open share within 800 m of an open line
+
+const BASEMAP = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json";
+const LINE_COLOURS = { Capital: "#0081BC", Metro: "#FF0000", "Valley Line SE": "#008000", "Valley Line West": "#008000" };
+
+// Colour scales. Sequential = one hue, light to dark; diverging = two hues around a grey middle.
+const PURPLES6 = ["#dadaeb", "#bcbddc", "#9e9ac8", "#807dba", "#6a51a3", "#4a1486"];
+const LOW_GREY = "#5e6166";
+
+const VIEWS = {
+  value: {
+    title: "Assessed value per hectare, 2026",
+    note: "Assessment as of July 1, 2025. Per hectare of the whole hexagon, roads and parks included.",
+    filter: [">", ["coalesce", ["get", "v"], 0], 0],
+    colour: ["step", ["get", "v"], LOW_GREY, 1e6, PURPLES6[0], 3e6, PURPLES6[1], 5e6, PURPLES6[2],
+      7e6, PURPLES6[3], 10e6, PURPLES6[4], 20e6, PURPLES6[5]],
+    legend: [[LOW_GREY, "under $1M"], [PURPLES6[0], "$1–3M"], [PURPLES6[1], "$3–5M"], [PURPLES6[2], "$5–7M"],
+      [PURPLES6[3], "$7–10M"], [PURPLES6[4], "$10–20M"], [PURPLES6[5], "$20M and up"]],
+  },
+  change: {
+    title: "Change in value per hectare since 2012, after inflation",
+    note: "2012 to 2026, in 2025 dollars. Only hexagons that were already built up in 2012.",
+    filter: ["has", "c"],
+    colour: ["step", ["get", "c"], "#b35806", -50, "#e08214", -20, "#fdb863", -5, "#8d9095",
+      5, "#d8daeb", 20, "#b2abd2", 50, "#8073ac", 100, "#542788"],
+    legend: [["#b35806", "fell more than 50%"], ["#e08214", "fell 20–50%"], ["#fdb863", "fell 5–20%"],
+      ["#8d9095", "within 5%"], ["#d8daeb", "rose 5–20%"], ["#b2abd2", "rose 20–50%"],
+      ["#8073ac", "rose 50–100%"], ["#542788", "more than doubled"]],
+  },
+  homes: {
+    title: "New homes permitted",
+    note: "Homes added on building permits in each hexagon that year: permitted, not completed.",
+    legend: [[PURPLES6[0], "1–4"], [PURPLES6[1], "5–19"], [PURPLES6[3], "20–49"], [PURPLES6[4], "50–199"],
+      [PURPLES6[5], "200 and up"]],
+  },
+  vlw: {
+    title: "Valley Line West before it opens",
+    note: "Homes per hectare around each future stop, 2026. Each area is the land closer to that stop than to "
+      + "any other, within 800 m. Construction is due to finish in 2028, then testing.",
+    legend: [[PURPLES6[0], "under 5"], [PURPLES6[1], "5–10"], [PURPLES6[2], "10–15"], [PURPLES6[4], "15–40"],
+      [PURPLES6[5], "40 and up"]],
+  },
+};
+
+function homesColour(year) {
+  const u = ["coalesce", ["get", `u${year}`], 0];
+  return ["step", u, PURPLES6[0], 5, PURPLES6[1], 20, PURPLES6[3], 50, PURPLES6[4], 200, PURPLES6[5]];
+}
+
+const money = (v) => v == null ? "–" : v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : `$${Math.round(v / 1e3)}k`;
+const num = (v) => v == null ? "0" : Math.round(v).toLocaleString("en-CA");
+const pct = (v) => v == null ? "–" : `${Math.round(v * 100)}%`;
+const signed = (v) => v == null ? "not measured" : `${v > 0 ? "+" : ""}${Math.round(v)}%`;
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+
+let view = "value";
+let year = 2024;
+let timer = null;
+
+const map = new maplibregl.Map({
+  container: "map",
+  style: BASEMAP,
+  center: [-113.51, 53.535],
+  zoom: 10.2,
+  minZoom: 8,
+  maxZoom: 16,
+  attributionControl: { compact: true },
+});
+// On phones the panel sits over the bottom of the map, so keep the city above it.
+// (On wide screens the panel is a sidebar beside the map, so no padding is needed.)
+const narrow = window.innerWidth <= 640;
+if (narrow) map.setPadding({ left: 0, top: 0, right: 0, bottom: window.innerHeight * 0.45 });
+if (narrow) map.setZoom(9.2);
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-right");
+
+map.on("load", async () => {
+  // Put data under the basemap's place labels so names stay readable.
+  const firstLabel = map.getStyle().layers.find((l) => l.type === "symbol")?.id;
+  const src = (id) => map.addSource(id, { type: "geojson", data: `data/${id}.geojson`, generateId: true });
+  ["hexes", "lines", "stations", "rings", "boundary", "vlw"].forEach(src);
+
+  map.addLayer({ id: "hex-fill", type: "fill", source: "hexes", paint: { "fill-opacity": 0.88 } }, firstLabel);
+  map.addLayer({
+    id: "hex-hover", type: "line", source: "hexes",
+    paint: { "line-color": "#ffffff", "line-width": 2,
+      "line-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 1, 0] },
+  }, firstLabel);
+
+  map.addLayer({
+    id: "vlw-fill", type: "fill", source: "vlw", layout: { visibility: "none" },
+    paint: { "fill-opacity": 0.85, "fill-color": ["step", ["get", "d"], PURPLES6[0], 5, PURPLES6[1], 10,
+      PURPLES6[2], 15, PURPLES6[4], 40, PURPLES6[5]] },
+  }, firstLabel);
+  map.addLayer({
+    id: "vlw-line", type: "line", source: "vlw", layout: { visibility: "none" },
+    paint: { "line-color": "#ffffff", "line-width": ["case", ["boolean", ["feature-state", "hover"], false], 2.5, 0.8] },
+  }, firstLabel);
+
+  map.addLayer({ id: "boundary", type: "line", source: "boundary",
+    paint: { "line-color": "#9a9ea4", "line-width": 1 } });
+  map.addLayer({ id: "rings", type: "line", source: "rings",
+    paint: { "line-color": "#d0d0d0", "line-width": 0.8, "line-opacity": 0.6, "line-dasharray": [3, 3] } });
+
+  // Metro is drawn wide and Capital thin on top, so the shared track shows blue edged in red.
+  const lineColour = ["match", ["get", "line"], ...Object.entries(LINE_COLOURS).flat(), "#cccccc"];
+  map.addLayer({
+    id: "lines-open", type: "line", source: "lines", filter: ["==", ["get", "status"], "open"],
+    layout: { "line-cap": "round", "line-join": "round",
+      "line-sort-key": ["match", ["get", "line"], "Capital", 3, "Valley Line SE", 2, 1] },
+    paint: { "line-color": lineColour, "line-width": ["interpolate", ["linear"], ["zoom"], 10, ["match", ["get", "line"], "Metro", 5, 2.5],
+      14, ["match", ["get", "line"], "Metro", 9, 4]] },
+  });
+  map.addLayer({
+    id: "lines-building", type: "line", source: "lines", filter: ["!=", ["get", "status"], "open"],
+    layout: { "line-join": "round" },
+    paint: { "line-color": lineColour, "line-width": 3, "line-dasharray": [2, 1.5] },
+  });
+  map.addLayer({
+    id: "stations", type: "circle", source: "stations",
+    paint: {
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 2.5, 13, 6],
+      "circle-color": "#ffffff",
+      "circle-opacity": ["case", ["==", ["get", "status"], "open"], 1, 0],
+      "circle-stroke-width": 1.5,
+      "circle-stroke-color": ["case", ["==", ["get", "status"], "open"], "#1a1a1a",
+        ["match", ["get", "line"], ...Object.entries(LINE_COLOURS).flat(), "#cccccc"]],
+    },
+  });
+
+  setView(view);
+  document.getElementById("loading")?.remove();
+  hoverOn("hex-fill", "hexes");
+  hoverOn("vlw-fill", "vlw");
+
+  map.on("click", (e) => {
+    const hit = map.queryRenderedFeatures(e.point, { layers: ["stations", "vlw-fill", "hex-fill"] })[0];
+    if (!hit) return;
+    const html = hit.layer.id === "stations" ? stationPopup(hit.properties)
+      : hit.layer.id === "vlw-fill" ? vlwPopup(hit.properties) : hexPopup(hit.properties);
+    new maplibregl.Popup({ maxWidth: "300px" }).setLngLat(e.lngLat).setHTML(html).addTo(map);
+  });
+  ["stations", "hex-fill", "vlw-fill"].forEach((id) => {
+    map.on("mouseenter", id, () => { map.getCanvas().style.cursor = "pointer"; });
+    map.on("mouseleave", id, () => { map.getCanvas().style.cursor = ""; });
+  });
+
+  try {
+    const meta = await (await fetch("data/meta.json")).json();
+    document.getElementById("built").textContent = `Data snapshot: ${meta.snapshot}. Built ${meta.built}.`;
+  } catch (_) { /* meta is optional */ }
+});
+
+function hoverOn(layer, source) {
+  let id = null;
+  const clear = () => { if (id !== null) map.setFeatureState({ source, id }, { hover: false }); id = null; };
+  map.on("mousemove", layer, (e) => {
+    clear();
+    id = e.features[0].id;
+    map.setFeatureState({ source, id }, { hover: true });
+  });
+  map.on("mouseleave", layer, clear);
+}
+
+function setView(name) {
+  view = name;
+  renderPanel(name);
+  if (name !== "homes") stop();
+  if (!map.getLayer("hex-fill")) return; // panel only until the map has loaded
+  const v = VIEWS[name];
+  const isVlw = name === "vlw";
+  map.setLayoutProperty("hex-fill", "visibility", isVlw ? "none" : "visible");
+  map.setLayoutProperty("hex-hover", "visibility", isVlw ? "none" : "visible");
+  map.setLayoutProperty("vlw-fill", "visibility", isVlw ? "visible" : "none");
+  map.setLayoutProperty("vlw-line", "visibility", isVlw ? "visible" : "none");
+  map.setLayoutProperty("rings", "visibility", isVlw ? "none" : "visible");
+
+  if (name === "homes") {
+    map.setFilter("hex-fill", [">", ["coalesce", ["get", `u${year}`], 0], 0]);
+    map.setPaintProperty("hex-fill", "fill-color", homesColour(year));
+  } else if (!isVlw) {
+    map.setFilter("hex-fill", v.filter);
+    map.setPaintProperty("hex-fill", "fill-color", v.colour);
+  }
+}
+
+function renderPanel(name) {
+  const v = VIEWS[name];
+  const isVlw = name === "vlw";
+  document.querySelectorAll("#views button").forEach((b) => b.classList.toggle("on", b.dataset.view === name));
+  document.getElementById("view-title").textContent = name === "homes" ? `${v.title}, ${year}` : v.title;
+  document.getElementById("view-note").textContent = v.note;
+  document.getElementById("year-box").hidden = name !== "homes";
+  document.getElementById("legend").innerHTML =
+    (name === "homes" ? '<div class="lg-head">Homes in the hexagon that year</div>' : "")
+    + (isVlw ? '<div class="lg-head">Homes per hectare</div>' : "")
+    + v.legend.map(([c, label]) => `<div class="lg-row"><span class="sw" style="background:${c}"></span>${label}</div>`).join("");
+}
+
+function setYear(y) {
+  year = y;
+  document.getElementById("year").value = y;
+  document.getElementById("year-out").textContent = y;
+  if (view === "homes") setView("homes");
+}
+
+function stop() {
+  if (timer) clearInterval(timer);
+  timer = null;
+  document.getElementById("play").textContent = "▶";
+  document.getElementById("play").setAttribute("aria-label", "Play years");
+}
+
+function hexPopup(p) {
+  const rows = [
+    ["Assessed value per ha (2026)", money(p.v)],
+    ["Municipal tax per ha at full rates (2026)", money(p.t)],
+    ["Change since 2012, after inflation", signed(p.c)],
+    ["Homes permitted 2016–2026", num(p.h)],
+  ];
+  if (view === "homes") rows.push([`Homes permitted in ${year}`, num(p[`u${year}`])]);
+  if (p.x) rows.push(["Value likely tax-exempt (2023)", pct(p.x)]);
+  return popup(p.n || "Hexagon", rows, `Hexagon of ${p.a} ha. Measured, not caused.`);
+}
+
+function vlwPopup(p) {
+  const rows = [
+    ["Homes per hectare (2026)", p.d?.toFixed(1)],
+    ["Assessed value per ha (2026)", money(p.v)],
+    ["Homes permitted 2016–2026", num(p.h)],
+    ["Homes permitted 2024–2026", num(p.h3)],
+    ["Homes on approved development permits 2023–2026", num(p.dp)],
+    ["Homes built 1960–1979", pct(p.old)],
+  ];
+  const served = p.open >= 0.5 ? " Mostly within 800 m of an existing line already." : "";
+  return popup(`${p.n} stop`, rows, `Area ${p.a} ha.${served} Before the line opens: a baseline, not an effect.`);
+}
+
+function stationPopup(p) {
+  const status = { open: "Open", under_construction: "Under construction", built_not_open: "Built, not yet open" }[p.status] || p.status;
+  const line = p.line === "Valley Line SE" ? "Valley Line Southeast" : `${p.line}${p.line.startsWith("Valley") ? "" : " Line"}`;
+  return popup(p.n, [["Line", line], ["Status", status]], "");
+}
+
+function popup(title, rows, foot) {
+  return `<div class="pop"><h3>${esc(title)}</h3><table>${rows.map(([k, v]) =>
+    `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>${foot ? `<div class="foot">${esc(foot)}</div>` : ""}</div>`;
+}
+
+// Controls
+renderPanel(view);
+document.querySelectorAll("#views button").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
+document.getElementById("year").addEventListener("input", (e) => { stop(); setYear(+e.target.value); });
+document.getElementById("play").addEventListener("click", () => {
+  if (timer) return stop();
+  if (view !== "homes") setView("homes");
+  const btn = document.getElementById("play");
+  btn.textContent = "❚❚";
+  btn.setAttribute("aria-label", "Pause");
+  if (year >= 2026) setYear(2009);
+  timer = setInterval(() => (year >= 2026 ? stop() : setYear(year + 1)), 900);
+});
+document.getElementById("toggle").addEventListener("click", (e) => {
+  const panel = document.getElementById("panel");
+  const closed = panel.classList.toggle("closed");
+  e.target.textContent = closed ? "Show panel" : "Hide panel";
+  e.target.setAttribute("aria-expanded", String(!closed));
+});

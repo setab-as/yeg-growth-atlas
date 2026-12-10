@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Edmonton growth atlas</title>
+  <meta name="description" content="Assessed value per hectare, new homes and the LRT in Edmonton, 2009–2026, from City of Edmonton open data.">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="map" role="region" aria-label="Map of Edmonton"></div>
+  <div id="loading" role="status">Loading the map…</div>
+
+  <aside id="panel">
+    <button id="toggle" aria-expanded="true" aria-controls="panel-body">Hide panel</button>
+    <div id="panel-body">
+      <h1>Edmonton growth atlas</h1>
+      <p class="sub">Property value, new homes and the LRT, 2009–2026</p>
+
+      <nav id="views" aria-label="Map views">
+        <button data-view="value" class="on">Value</button>
+        <button data-view="change">Change since 2012</button>
+        <button data-view="homes">New homes</button>
+        <button data-view="vlw">Valley Line West</button>
+      </nav>
+
+      <h2 id="view-title"></h2>
+      <p id="view-note" class="note"></p>
+
+      <div id="year-box" hidden>
+        <div class="year-row">
+          <button id="play" aria-label="Play years">▶</button>
+          <input id="year" type="range" min="2009" max="2026" step="1" value="2024" aria-label="Year">
+          <output id="year-out" for="year">2024</output>
+        </div>
+      </div>
+
+      <div id="legend" aria-label="Legend"></div>
+
+      <div id="lrt-legend">
+        <div class="lg-row"><span class="ln" style="background:#0081BC"></span>Capital Line</div>
+        <div class="lg-row"><span class="ln" style="background:#FF0000"></span>Metro Line</div>
+        <div class="lg-row"><span class="ln" style="background:#008000"></span>Valley Line Southeast</div>
+        <div class="lg-row"><span class="ln dash"></span>Valley Line West (under construction)</div>
+        <div class="lg-row"><span class="ring"></span>800 m from a station</div>
+      </div>
+
+      <p class="caveat"><strong>Measured, not caused.</strong> These maps show where value and new homes are, not why.
+        Tax is at full municipal rates, with tax-exempt property included, so it isn't tax actually paid.
+        Servicing costs aren't counted. Click a hexagon or stop for details.</p>
+
+      <details>
+        <summary>Sources and method</summary>
+        <p>City of Edmonton Open Data (property assessment, building and development permits, LRT stops and routes),
+          used under the Open Government Licence – City of Edmonton. Inflation: Statistics Canada Table 18-10-0005-01
+          (Alberta CPI). Line colours: ETS GTFS. Two station points and the Valley Line West map: OpenStreetMap
+          contributors (ODbL) and the City's project map. Basemap © OpenStreetMap contributors © CARTO.</p>
+        <p>Hexagons are H3 resolution 9 (about 10 ha), clipped to the city. Per hectare means per hectare of the whole
+          hexagon, roads and parks included. Homes are units on building permits, not completed homes.
+          <span id="built"></span></p>
+        <p><a href="https://github.com/setab-as/yeg-growth-atlas">Code and full method on GitHub</a></p>
+      </details>
+    </div>
+  </aside>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

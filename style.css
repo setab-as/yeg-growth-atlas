@@ -1,0 +1,73 @@
+/* Plain, old-school page: a fixed white sidebar beside the map, Verdana, square corners, blue links. */
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #ffffff; color: #000000; }
+body { font: 12px/1.45 Verdana, Arial, Helvetica, sans-serif; }
+
+#map { position: absolute; top: 0; bottom: 0; left: 300px; right: 0; }
+#loading { position: absolute; top: 50%; left: calc(50% + 150px); transform: translate(-50%, -50%);
+  z-index: 1; color: #cccccc; font-size: 13px; }
+
+#panel {
+  position: absolute; top: 0; bottom: 0; left: 0; width: 300px; overflow-y: auto;
+  background: #ffffff; border-right: 1px solid #999999; padding: 10px 12px; z-index: 2;
+}
+#panel h1 {
+  font: bold 18px Georgia, "Times New Roman", serif; margin: 0 0 2px; color: #333366;
+  border-bottom: 2px solid #333366; padding-bottom: 4px;
+}
+#panel h2 { font-size: 12px; font-weight: bold; margin: 12px 0 2px; }
+.sub { color: #555555; margin: 4px 0 10px; font-size: 11px; }
+.note { color: #444444; margin: 0 0 8px; font-size: 11px; }
+
+#toggle { display: none; }
+
+/* View "tabs": plain grey buttons; the selected one is white and bold. */
+#views { display: flex; flex-wrap: wrap; gap: 0; border-bottom: 1px solid #999999; }
+#views button {
+  font: 11px Verdana, Arial, sans-serif; color: #000000; cursor: pointer; padding: 4px 7px;
+  margin: 0 2px -1px 0; background: #e4e4e4; border: 1px solid #999999;
+}
+#views button:hover { background: #f0f0f0; }
+#views button.on { background: #ffffff; border-bottom-color: #ffffff; font-weight: bold; }
+
+.year-row { display: flex; align-items: center; gap: 6px; margin: 4px 0 8px; }
+#year { flex: 1; }
+#year-out { font-weight: bold; min-width: 3em; text-align: right; }
+#play { font: 11px Verdana, Arial, sans-serif; padding: 2px 6px; cursor: pointer; }
+
+#legend, #lrt-legend { margin: 4px 0 8px; }
+.lg-head { color: #444444; font-size: 11px; margin-bottom: 2px; }
+.lg-row { display: flex; align-items: center; gap: 6px; margin: 2px 0; font-size: 11px; }
+.sw { width: 16px; height: 11px; border: 1px solid #666666; flex: none; }
+.ln { width: 22px; height: 4px; flex: none; }
+.ln.dash { background: repeating-linear-gradient(90deg, #008000 0 6px, transparent 6px 10px); }
+.ring { width: 13px; height: 13px; border-radius: 50%; border: 1px dashed #666666; flex: none; margin: 0 4px; }
+
+.caveat { font-size: 11px; color: #333333; background: #ffffcc; border: 1px solid #e0e0a0; padding: 6px 8px; }
+details { font-size: 11px; color: #333333; margin-top: 8px; }
+summary { cursor: pointer; color: #0000cc; text-decoration: underline; }
+a { color: #0000cc; }
+a:visited { color: #551a8b; }
+
+/* Pop-ups */
+.maplibregl-popup-content {
+  font: 11px/1.4 Verdana, Arial, sans-serif; color: #000000; background: #ffffff;
+  border: 1px solid #888888; border-radius: 0; box-shadow: 2px 2px 3px rgba(0, 0, 0, 0.35);
+  padding: 8px 10px; min-width: 220px;
+}
+.maplibregl-popup-close-button { font-size: 14px; color: #666666; }
+.pop h3 { margin: 0 0 5px; font-size: 12px; color: #333366; }
+.pop table { border-collapse: collapse; width: 100%; }
+.pop td { padding: 2px 3px; vertical-align: top; border-bottom: 1px solid #eeeeee; }
+.pop tr:nth-child(even) td { background: #f4f4f4; }
+.pop td:last-child { text-align: right; padding-left: 10px; white-space: nowrap; font-weight: bold; }
+.pop .foot { color: #666666; margin-top: 5px; font-size: 10px; }
+
+@media (max-width: 640px) {
+  #map { left: 0; }
+  #loading { left: 50%; top: 25%; }
+  #panel { top: auto; width: 100%; max-height: 45%; border-right: 0; border-top: 2px solid #333366; }
+  #toggle { display: block; width: 100%; margin-bottom: 6px; font: 11px Verdana, Arial, sans-serif; }
+  #panel.closed #panel-body { display: none; }
+}
