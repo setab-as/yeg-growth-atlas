@@ -134,6 +134,7 @@ map.on("load", async () => {
   });
 
   setView(view);
+  document.getElementById("loading")?.remove();
   hoverOn("hex-fill", "hexes");
   hoverOn("vlw-fill", "vlw");
 
@@ -168,6 +169,9 @@ function hoverOn(layer, source) {
 
 function setView(name) {
   view = name;
+  renderPanel(name);
+  if (name !== "homes") stop();
+  if (!map.getLayer("hex-fill")) return; // panel only until the map has loaded
   const v = VIEWS[name];
   const isVlw = name === "vlw";
   map.setLayoutProperty("hex-fill", "visibility", isVlw ? "none" : "visible");
@@ -183,7 +187,11 @@ function setView(name) {
     map.setFilter("hex-fill", v.filter);
     map.setPaintProperty("hex-fill", "fill-color", v.colour);
   }
+}
 
+function renderPanel(name) {
+  const v = VIEWS[name];
+  const isVlw = name === "vlw";
   document.querySelectorAll("#views button").forEach((b) => b.classList.toggle("on", b.dataset.view === name));
   document.getElementById("view-title").textContent = name === "homes" ? `${v.title}, ${year}` : v.title;
   document.getElementById("view-note").textContent = v.note;
@@ -192,7 +200,6 @@ function setView(name) {
     (name === "homes" ? '<div class="lg-head">Homes in the hexagon that year</div>' : "")
     + (isVlw ? '<div class="lg-head">Homes per hectare</div>' : "")
     + v.legend.map(([c, label]) => `<div class="lg-row"><span class="sw" style="background:${c}"></span>${label}</div>`).join("");
-  if (name !== "homes") stop();
 }
 
 function setYear(y) {
@@ -246,6 +253,7 @@ function popup(title, rows, foot) {
 }
 
 // Controls
+renderPanel(view);
 document.querySelectorAll("#views button").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
 document.getElementById("year").addEventListener("input", (e) => { stop(); setYear(+e.target.value); });
 document.getElementById("play").addEventListener("click", () => {
