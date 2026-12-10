@@ -9,9 +9,7 @@ Edmonton has spent billions on LRT lines, and the City Plan wants half of new ho
 - **Tax value per hectare, 2012–2026.** How much assessed value and property tax each part of the city produces for its land, and how that has changed.
 - **Where new housing went, 2009–2026.** What share of the city's new homes were permitted within 400 m and 800 m of an LRT station, year by year and line by line.
 - **A Valley Line West baseline.** A dated snapshot of the corridor from downtown to Lewis Farms before the line opens (construction due to finish in 2028, then testing), so anyone can compare against it afterwards.
-
-The end result will be an ArcGIS Online map: a hexagon heat map with a time slider, the LRT lines on top (Valley Line West shown as under construction), and rings around every station. I've also made an interactive web map of the same layers that runs in any browser ([`docs/WEB_MAP.md`](docs/WEB_MAP.md)).
-
+- 
 These numbers are measured, not causal. They show where growth and tax value are, not that the LRT caused them. A causal study is a possible later step; if I do it, I'll pre-register the rules before looking at the results, as I did in my last project.
 
 **Status:** M6 done. I styled the map in ArcGIS Pro ([`docs/MAP_GUIDE.md`](docs/MAP_GUIDE.md)) and published an [interactive web map](https://setab-as.github.io/yeg-growth-atlas/) of the same layers on GitHub Pages ([`docs/WEB_MAP.md`](docs/WEB_MAP.md)). Earlier, in M5, I saved a dated snapshot of the Valley Line West corridor before it opens: homes, value, tax, age of buildings, new homes permitted each year, and the development permits already approved, for each of the 16 stops ([`docs/VLW_BASELINE.md`](docs/VLW_BASELINE.md)). Beyond the stops that overlap the existing lines downtown, the corridor has about 6% of the city's homes and gets about 6% of its new ones.
