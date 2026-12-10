@@ -1,5 +1,7 @@
 # yeg-growth-atlas
 
+**[Open the interactive map →](https://setab-as.github.io/yeg-growth-atlas/)**
+
 I'm building an atlas of where Edmonton grows and what its land pays in tax, with the LRT on top.
 
 Edmonton has spent billions on LRT lines, and the City Plan wants half of new homes to come from infill, especially along transit. I wanted to see, using the City's own open data, what has actually happened around the stations. So I'm measuring three things:
