@@ -63,8 +63,9 @@ VLW_PROPS = {
 def hexes() -> gpd.GeoDataFrame:
     """Hexagons for the web map, with homes permitted per year as columns.
 
-    Leaves out small edge slivers (their per-hectare values are extreme) and
-    hexagons with no value, no measured change and no homes permitted.
+    Leaves out small edge slivers (their per-hectare values are extreme).
+    Hexagons with no assessed property stay in, so the page can draw them as
+    their own class (parks, river valley, roads) instead of leaving holes.
 
     Returns:
         GeoDataFrame in EPSG:4326 with the HEX_PROPS source columns.
@@ -75,9 +76,8 @@ def hexes() -> gpd.GeoDataFrame:
     u = [f"u{y}" for y in YEARS]
     h[u] = h[u].fillna(0)
     h["neighbourhood"] = h["neighbourhood"].map(title_case)
-    keep = (h["small_edge_cell"] == 0) & (
-        (h["value_per_ha_2026"] > 0) | h["value_real_chg_pct_2012_2026"].notna() | (h[u].sum(axis=1) > 0))
-    return h[keep].to_crs("EPSG:4326")
+    h["value_per_ha_2026"] = h["value_per_ha_2026"].fillna(0)
+    return h[h["small_edge_cell"] == 0].to_crs("EPSG:4326")
 
 
 def neighbourhoods() -> gpd.GeoDataFrame:

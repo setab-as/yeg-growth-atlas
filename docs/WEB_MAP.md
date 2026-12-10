@@ -7,8 +7,8 @@ neighbourhood polygons ("Show by"); Valley Line West always uses stop areas:
 
 | View | Shows | Colours |
 |---|---|---|
-| Value | Assessed value per hectare, 2026 | Grey under $1M, then six purples: $1–3M, 3–5, 5–7, 7–10, 10–20, $20M+ (the same breaks as the Pro map) |
-| Change since 2012 | Real change in value per hectare, 2012–2026 (2025 dollars), only for hexagons built up in 2012 | Diverging: orange fell, grey within 5%, purple rose |
+| Value | Assessed value per hectare, 2026 | Near-black for no assessed property (parks, river valley, roads), grey under $1M, then six purples: $1–3M, 3–5, 5–7, 7–10, 10–20, $20M+ (the same breaks as the Pro map) |
+| Change since 2012 | Real change in value per hectare, 2012–2026 (2025 dollars), only for hexagons built up in 2012 | Diverging: orange fell, grey within 5%, purple rose; dark greys for no assessed property and for areas built up after 2012 |
 | New homes | Homes permitted per hexagon or neighbourhood in one year, with a year slider (2009–2026) and play button | Purples. Hexagons: 1–4, 5–19, 20–49, 50–199, 200+. Neighbourhoods (about 20 times bigger): 1–9, 10–49, 50–99, 100–299, 300+ |
 | Valley Line West | Homes per hectare in each future stop's area (2026), with the baseline numbers in the pop-up | Purples: under 5, 5–10, 10–15, 15–40, 40+ |
 
