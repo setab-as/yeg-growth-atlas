@@ -14,7 +14,7 @@ The end result will be an ArcGIS Online map: a hexagon heat map with a time slid
 
 These numbers are measured, not causal. They show where growth and tax value are, not that the LRT caused them. A causal study is a possible later step; if I do it, I'll pre-register the rules before looking at the results, as I did in my last project.
 
-**Status:** M5 done. I've saved a dated snapshot of the Valley Line West corridor before it opens: homes, value, tax, age of buildings, new homes permitted each year, and the development permits already approved, for each of the 16 stops ([`docs/VLW_BASELINE.md`](docs/VLW_BASELINE.md)). Beyond the stops that overlap the existing lines downtown, the corridor has about 6% of the city's homes and gets about 6% of its new ones. Next is M6: I build the map in ArcGIS Pro from the GeoPackage ([`docs/MAP_GUIDE.md`](docs/MAP_GUIDE.md)).
+**Status:** M6 done. I styled the map in ArcGIS Pro ([`docs/MAP_GUIDE.md`](docs/MAP_GUIDE.md)) and published an [interactive web map](https://setab-as.github.io/yeg-growth-atlas/) of the same layers on GitHub Pages ([`docs/WEB_MAP.md`](docs/WEB_MAP.md)). Earlier, in M5, I saved a dated snapshot of the Valley Line West corridor before it opens: homes, value, tax, age of buildings, new homes permitted each year, and the development permits already approved, for each of the 16 stops ([`docs/VLW_BASELINE.md`](docs/VLW_BASELINE.md)). Beyond the stops that overlap the existing lines downtown, the corridor has about 6% of the city's homes and gets about 6% of its new ones.
 
 ## Roadmap
 
@@ -26,8 +26,8 @@ These numbers are measured, not causal. They show where growth and tax value are
 | M3 | Address matcher for building permits | Done: 96.9% within 50 m on the test set |
 | M4 | Measures: value, tax and new homes per hectare | Done |
 | M5 | Valley Line West baseline | Done |
-| M6 | Map in ArcGIS Pro, shared to ArcGIS Online | Next |
-| M7 | Write-up | Not started |
+| M6 | Map in ArcGIS Pro, and a web map on GitHub Pages | Done ([live map](https://setab-as.github.io/yeg-growth-atlas/)); ArcGIS Online waits on publisher rights |
+| M7 | Write-up | Next |
 
 ## Try it
 
