@@ -71,10 +71,10 @@ const map = new maplibregl.Map({
   maxZoom: 16,
   attributionControl: { compact: true },
 });
-// Keep the city clear of the panel: beside it on wide screens, above it on phones.
+// On phones the panel sits over the bottom of the map, so keep the city above it.
+// (On wide screens the panel is a sidebar beside the map, so no padding is needed.)
 const narrow = window.innerWidth <= 640;
-map.setPadding(narrow ? { left: 0, top: 0, right: 0, bottom: window.innerHeight * 0.45 }
-  : { left: 340, top: 0, right: 0, bottom: 0 });
+if (narrow) map.setPadding({ left: 0, top: 0, right: 0, bottom: window.innerHeight * 0.45 });
 if (narrow) map.setZoom(9.2);
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
 map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-right");
