@@ -1,7 +1,8 @@
-"""The atlas measures: tax per account, real dollars, hex-year totals, ring shares.
+"""The atlas measures: tax per account, real dollars, area-year totals, ring shares.
 
-Pure pandas / numpy. Reading files and joining layers lives in
-scripts/build_measures.py.
+Areas are H3 hexagons or neighbourhoods; the same functions serve both.
+Pure pandas / numpy (geopandas for the point-in-polygon join). Reading files
+lives in scripts/build_measures.py and scripts/build_neighbourhoods.py.
 """
 
 from __future__ import annotations
@@ -24,6 +25,13 @@ CLASS_MAP = {
 }
 
 RESIDENTIAL_CLASSES = {"residential", "other_residential", "mature_area_derelict_residential"}
+
+# Below this real value per hectare in 2012 (2025 dollars) an area was essentially
+# unbuilt, so a % change since 2012 would divide by almost nothing.
+MIN_VALUE_PER_HA_FOR_CHANGE = 100_000
+
+ACCOUNT_SUMS = ["value", "value_real", "tax_muni", "value_res", "value_nonres", "n_res"]
+PERMIT_SUMS = ["units_gross", "units_removed", "units_net", "permits_adding"]
 
 
 def rate_lookup(tax_rates: pd.DataFrame, levy: str = "municipal") -> dict[tuple[int, str], float]:
@@ -135,24 +143,173 @@ def hex_ids(lat, lon, res: int) -> np.ndarray:
     return out
 
 
-def hex_year_sums(df: pd.DataFrame, value_cols: list[str], count_col: str = "n") -> pd.DataFrame:
-    """Sum columns and count rows by hexagon and year.
+def account_measures(a: pd.DataFrame, rates: dict[tuple[int, str], float], cpi: pd.Series,
+                     base_year: int) -> pd.DataFrame:
+    """Add tax, real value and residential columns to assessment accounts.
 
-    Rows with no hexagon are dropped. A group whose values are all missing
+    Args:
+        a: Accounts with year, value, assessed_value and the class columns.
+        rates: Lookup from `rate_lookup`.
+        cpi: Consumer price index, indexed by calendar year.
+        base_year: Calendar year whose dollars `value_real` is in.
+
+    Returns:
+        `a` with tax_muni, value_real, res, value_res, value_nonres and n_res
+        added (changed in place and returned).
+    """
+    a["tax_muni"] = account_tax(a, rates)
+    a["value_real"] = to_real(a["value"], a["year"], cpi, base_year)
+    a["res"] = is_residential(a)
+    a["value_res"] = a["value"].where(a["res"], 0)
+    a["value_nonres"] = a["value"].where(~a["res"], 0)
+    a["n_res"] = a["res"].astype(int)
+    return a
+
+
+def likely_exempt_share(a: pd.DataFrame, key: str, zones: set[str], year: int = 2023) -> pd.Series:
+    """Share of each area's value on zones where most tax-exempt property sits.
+
+    The open data includes tax-exempt property (hospitals, schools, government,
+    federal/provincial land) with no exemption flag, so this is a proxy.
+    2023 is the last year before the 2024 Zoning Bylaw renamed zones.
+
+    Args:
+        a: Accounts with year, zoning, value and the `key` column.
+        key: Area column, e.g. "h3" or "neighbourhood".
+        zones: Zoning codes to count, e.g. {"US", "AJ"}.
+        year: Assessment year whose zoning to use.
+
+    Returns:
+        Series indexed by area, named likely_exempt_share_<year>.
+    """
+    z = a[a["year"] == year]
+    flag = z.assign(v_ex=z["value"].where(z["zoning"].isin(zones), 0)).groupby(key)[["v_ex", "value"]].sum()
+    return (flag["v_ex"] / flag["value"]).rename(f"likely_exempt_share_{year}")
+
+
+def hex_year_sums(df: pd.DataFrame, value_cols: list[str], count_col: str = "n", key: str = "h3") -> pd.DataFrame:
+    """Sum columns and count rows by area (hexagon by default) and year.
+
+    Rows with no area are dropped. A group whose values are all missing
     sums to NaN, not 0.
 
     Args:
-        df: Rows with h3 and year columns.
+        df: Rows with the `key` and year columns.
         value_cols: Columns to sum.
         count_col: Name for the row-count column.
+        key: Area column, e.g. "h3" or "neighbourhood".
 
     Returns:
-        One row per (h3, year) with the sums and the count.
+        One row per (area, year) with the sums and the count.
     """
-    g = df.dropna(subset=["h3"]).groupby(["h3", "year"])
+    g = df.dropna(subset=[key]).groupby([key, "year"])
     out = g[value_cols].sum(min_count=1)
     out[count_col] = g.size()
     return out.reset_index()
+
+
+def area_year_table(areas: pd.Series, account_sums: pd.DataFrame, permit_sums: pd.DataFrame,
+                    years, key: str = "h3") -> pd.DataFrame:
+    """One row per area per year, with assessment and permit sums filled in.
+
+    Permit counts are 0 where nothing was permitted. Assessment sums are 0
+    where an area had no accounts, but stay missing before 2012, when there
+    is no assessment data.
+
+    Args:
+        areas: Area ids (h3 cells or neighbourhood names).
+        account_sums: `hex_year_sums` of the ACCOUNT_SUMS columns, count n_accounts.
+        permit_sums: `hex_year_sums` of the PERMIT_SUMS columns, count n_permits.
+        years: Years to include.
+        key: Area column name.
+
+    Returns:
+        DataFrame with key, year, the ACCOUNT_SUMS and PERMIT_SUMS columns,
+        n_accounts and n_permits.
+    """
+    grid = pd.MultiIndex.from_product([areas, years], names=[key, "year"]).to_frame(index=False)
+    t = grid.merge(account_sums, on=[key, "year"], how="left").merge(permit_sums, on=[key, "year"], how="left")
+    for c in [*PERMIT_SUMS, "n_permits"]:
+        t[c] = t[c].fillna(0)
+    assessed = t["year"] >= 2012
+    for c in [*ACCOUNT_SUMS, "n_accounts"]:
+        t.loc[assessed, c] = t.loc[assessed, c].fillna(0)
+    return t
+
+
+def area_summary(area_year: pd.DataFrame, key: str = "h3") -> pd.DataFrame:
+    """One row per area with the summary fields used on the maps.
+
+    Args:
+        area_year: Output of `area_year_table` plus area_ha, the per-hectare
+            columns from `per_hectare` and likely_exempt_share_2023.
+        key: Area column name.
+
+    Returns:
+        DataFrame indexed by area with 2012 and 2026 value per hectare, real
+        change since 2012 (only where the area was built up in 2012), tax at
+        full rates per hectare, accounts, new homes by period, the
+        likely-exempt share and gross new homes per hectare 2016–2026.
+    """
+    y = area_year.set_index([key, "year"])
+
+    def pick(col: str, year: int) -> pd.Series:
+        """One column for one year, indexed by area.
+
+        Args:
+            col: Column of `area_year`.
+            year: Year to take.
+
+        Returns:
+            Series indexed by area.
+        """
+        return y.xs(year, level="year")[col]
+
+    s = pd.DataFrame(index=area_year[key].drop_duplicates())
+    s["value_per_ha_2012"] = pick("value_per_ha", 2012)
+    s["value_per_ha_2026"] = pick("value_per_ha", 2026)
+    s["value_real_per_ha_2012"] = pick("value_real_per_ha", 2012)
+    built_2012 = s["value_real_per_ha_2012"] >= MIN_VALUE_PER_HA_FOR_CHANGE
+    s["value_real_chg_pct_2012_2026"] = ((s["value_per_ha_2026"] / s["value_real_per_ha_2012"] - 1) * 100) \
+        .where(built_2012)
+    s["tax_full_rate_per_ha_2026"] = pick("tax_muni_per_ha", 2026)
+    s["accounts_2026"] = pick("n_accounts", 2026)
+    early = area_year[area_year["year"].between(2009, 2015)].groupby(key)
+    late = area_year[area_year["year"].between(2016, 2026)].groupby(key)
+    s["units_gross_2009_2015"] = early["units_gross"].sum()
+    s["units_gross_2016_2026"] = late["units_gross"].sum()
+    s["units_net_2009_2026"] = area_year.groupby(key)["units_net"].sum()
+    s["units_gross_per_ha_2016_2026"] = s["units_gross_2016_2026"] / pick("area_ha", 2026)
+    s["likely_exempt_share_2023"] = pick("likely_exempt_share_2023", 2023)
+    s.index.name = key
+    return s
+
+
+def points_in_polygons(lon, lat, polygons, name_col: str) -> np.ndarray:
+    """Name of the polygon each point falls in.
+
+    Repeated coordinates are looked up once, which matters for assessments
+    (the same account appears every year).
+
+    Args:
+        lon: Longitudes (degrees).
+        lat: Latitudes (degrees), same length.
+        polygons: GeoDataFrame in EPSG:4326 with non-overlapping polygons.
+        name_col: Column of `polygons` to return.
+
+    Returns:
+        Object array of names; None where a point is missing or in no polygon.
+    """
+    import geopandas as gpd
+
+    pts = pd.DataFrame({"lon": np.asarray(lon, dtype=float), "lat": np.asarray(lat, dtype=float)})
+    u = pts.dropna().drop_duplicates().reset_index(drop=True)
+    g = gpd.GeoDataFrame(u, geometry=gpd.points_from_xy(u["lon"], u["lat"]), crs="EPSG:4326")
+    hit = gpd.sjoin(g, polygons[[name_col, "geometry"]].to_crs("EPSG:4326"), how="left", predicate="within")
+    hit = hit[~hit.index.duplicated()]  # a point on a shared edge: keep the first polygon
+    u["name"] = hit[name_col].to_numpy()
+    out = pts.merge(u, on=["lon", "lat"], how="left")["name"].to_numpy(dtype=object)
+    return np.where(pd.isna(out), None, out)
 
 
 def per_hectare(df: pd.DataFrame, cols: list[str], area_col: str = "area_ha") -> pd.DataFrame:

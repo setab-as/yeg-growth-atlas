@@ -41,6 +41,7 @@ python scripts/inventory.py           # writes docs/DATA.md
 python scripts/build_geography.py     # data/processed/geography.gpkg
 python scripts/geocode_permits.py fill   # places permits with no coordinates
 python scripts/build_measures.py      # value, tax and new homes by hexagon and year
+python scripts/build_neighbourhoods.py   # the same by City neighbourhood (outputs/neighbourhoods.gpkg)
 python scripts/vlw_baseline.py        # dated Valley Line West snapshot
 python scripts/export_arcgis.py       # outputs/yeg_growth_atlas.gpkg for ArcGIS Pro
 python scripts/make_charts.py         # outputs/charts/*.png for the StoryMap

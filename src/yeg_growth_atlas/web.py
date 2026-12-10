@@ -99,20 +99,22 @@ def feature_collection(feats: list[dict]) -> str:
                       ensure_ascii=False)
 
 
-def units_by_year(hex_year: pd.DataFrame, years: Iterable[int], col: str = "units_gross") -> pd.DataFrame:
-    """Homes permitted per hexagon per year, one column per year.
+def units_by_year(hex_year: pd.DataFrame, years: Iterable[int], col: str = "units_gross",
+                  key: str = "h3") -> pd.DataFrame:
+    """Homes permitted per area (hexagon by default) per year, one column per year.
 
     Args:
-        hex_year: One row per (h3, year) with the `col` column.
+        hex_year: One row per (area, year) with the `col` column.
         years: Years to keep; each becomes a column "u<year>".
         col: Column to spread out.
+        key: Area column, e.g. "h3" or "nbhd".
 
     Returns:
-        DataFrame indexed by h3 with columns u<year>, 0 where nothing was permitted.
+        DataFrame indexed by area with columns u<year>, 0 where nothing was permitted.
     """
     years = list(years)
     w = (hex_year[hex_year["year"].isin(years)]
-         .pivot_table(index="h3", columns="year", values=col, aggfunc="sum", fill_value=0)
+         .pivot_table(index=key, columns="year", values=col, aggfunc="sum", fill_value=0)
          .reindex(columns=years, fill_value=0))
     w.columns = [f"u{y}" for y in w.columns]
     return w

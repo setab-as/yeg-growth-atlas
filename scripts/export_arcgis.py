@@ -15,13 +15,12 @@ import geopandas as gpd
 import pandas as pd
 
 from yeg_growth_atlas.hexes import CRS_LONLAT, CRS_METRIC
+from yeg_growth_atlas.measures import area_summary
 
 ROOT = Path(__file__).resolve().parents[1]
 PROC, OUT = ROOT / "data" / "processed", ROOT / "outputs"
 GEO = PROC / "geography.gpkg"
 GPKG = OUT / "yeg_growth_atlas.gpkg"
-
-MIN_VALUE_PER_HA_FOR_CHANGE = 100_000  # 2025 $/ha in 2012; below this a hex was essentially unbuilt
 
 GROUP_LABEL = {"capital_metro": "Capital & Metro lines", "vlse": "Valley Line Southeast",
                "vlw": "Valley Line West (under construction)"}
@@ -59,37 +58,7 @@ def hex_summary(hexes: gpd.GeoDataFrame, hy: pd.DataFrame) -> gpd.GeoDataFrame:
         accounts, new homes by period, the likely-exempt share and the
         small_edge_cell flag. Field meanings are in docs/MAP_GUIDE.md.
     """
-    y = hy.set_index(["h3", "year"])
-
-    def pick(col, year):
-        """One column for one year, indexed by h3.
-
-        Args:
-            col: Column of hex_year.
-            year: Year to take.
-
-        Returns:
-            Series indexed by h3.
-        """
-        return y.xs(year, level="year")[col]
-
-    h = hexes.set_index("h3")
-    h["value_per_ha_2012"] = pick("value_per_ha", 2012)
-    h["value_per_ha_2026"] = pick("value_per_ha", 2026)
-    h["value_real_per_ha_2012"] = pick("value_real_per_ha", 2012)
-    # Change only where something was there in 2012; new suburbs would divide by ~0.
-    built_2012 = h["value_real_per_ha_2012"] >= MIN_VALUE_PER_HA_FOR_CHANGE
-    h["value_real_chg_pct_2012_2026"] = ((h["value_per_ha_2026"] / h["value_real_per_ha_2012"] - 1) * 100) \
-        .where(built_2012)
-    h["tax_full_rate_per_ha_2026"] = pick("tax_muni_per_ha", 2026)
-    h["accounts_2026"] = pick("n_accounts", 2026)
-    early = hy[hy["year"].between(2009, 2015)].groupby("h3")
-    late = hy[hy["year"].between(2016, 2026)].groupby("h3")
-    h["units_gross_2009_2015"] = early["units_gross"].sum()
-    h["units_gross_2016_2026"] = late["units_gross"].sum()
-    h["units_net_2009_2026"] = hy.groupby("h3")["units_net"].sum()
-    h["units_gross_per_ha_2016_2026"] = h["units_gross_2016_2026"] / h["area_ha"]
-    h["likely_exempt_share_2023"] = y.xs(2023, level="year")["likely_exempt_share_2023"]
+    h = hexes.set_index("h3").join(area_summary(hy, "h3"))
     # Tiny edge slivers give extreme per-hectare values; let the map hide them.
     h["small_edge_cell"] = (h["area_ha"] < 2).astype(int)
     return h.reset_index()

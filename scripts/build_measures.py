@@ -19,14 +19,16 @@ import pandas as pd
 
 from yeg_growth_atlas.hexes import CRS_LONLAT, H3_RES, distances_by_group
 from yeg_growth_atlas.measures import (
-    account_tax,
+    ACCOUNT_SUMS,
+    PERMIT_SUMS,
+    account_measures,
+    area_year_table,
     hex_ids,
     hex_year_sums,
-    is_residential,
+    likely_exempt_share,
     per_hectare,
     rate_lookup,
     ring_shares,
-    to_real,
 )
 from yeg_growth_atlas.opendata import latest_raw, read_raw
 
@@ -38,6 +40,7 @@ GEO = PROC / "geography.gpkg"
 BASE_YEAR = 2025  # real dollars: 2026 assessments value July 2025
 LIKELY_EXEMPT_ZONES = {"US", "AJ"}  # Urban Services, Alternative Jurisdiction (pre-2024 zone codes)
 GROUPS = ["capital_metro", "vlse", "vlw"]
+YEARS = range(2009, 2027)
 ASSESS_COLS = ["year", "assessed_value", "latitude", "longitude",
                "assessment_class_1", "assessment_class_pct_1", "assessment_class_2",
                "assessment_class_pct_2", "assessment_class_3", "assessment_class_pct_3"]
@@ -75,24 +78,11 @@ def main() -> None:
     cpi = pd.read_csv(REF / "cpi_alberta.csv").set_index("year")["cpi_2002_100"]
 
     # --- assessments -> value and tax by hex-year
-    a = assessments()
-    a["tax_muni"] = account_tax(a, rates)
-    a["value_real"] = to_real(a["value"], a["year"], cpi, BASE_YEAR)
-    a["res"] = is_residential(a)
-    a["value_res"] = a["value"].where(a["res"], 0)
-    a["value_nonres"] = a["value"].where(~a["res"], 0)
-    a["n_res"] = a["res"].astype(int)
+    a = account_measures(assessments(), rates, cpi, BASE_YEAR)
     print(f"tax missing (unknown class or rate): {a['tax_muni'].isna().sum():,} accounts", flush=True)
     a["h3"] = hex_ids(a["lat"], a["lon"], H3_RES)
-    # The open data includes tax-exempt property (hospitals, schools, government,
-    # federal/provincial land) with no exemption flag. Flag value on zones where
-    # most of it sits, using 2023 zoning (the last year before the 2024 Zoning
-    # Bylaw renamed zones).
-    z23 = a[a["year"] == 2023]
-    flag = z23.assign(v_ex=z23["value"].where(z23["zoning"].isin(LIKELY_EXEMPT_ZONES), 0)) \
-              .groupby("h3")[["v_ex", "value"]].sum()
-    exempt_share = (flag["v_ex"] / flag["value"]).rename("likely_exempt_share_2023")
-    av = hex_year_sums(a, ["value", "value_real", "tax_muni", "value_res", "value_nonres", "n_res"], "n_accounts")
+    exempt_share = likely_exempt_share(a, "h3", LIKELY_EXEMPT_ZONES)
+    av = hex_year_sums(a, ACCOUNT_SUMS, "n_accounts")
 
     citywide = a.groupby("year").agg(
         accounts=("value", "size"), value=("value", "sum"), value_real=("value_real", "sum"),
@@ -119,16 +109,10 @@ def main() -> None:
     p["permits_adding"] = (p["units"] > 0).astype(int)
     pts = gpd.GeoDataFrame(p, geometry=gpd.points_from_xy(p["lon"], p["lat"]), crs=CRS_LONLAT)
     p = pd.concat([p, distances_by_group(pts, stations)], axis=1)
-    pv = hex_year_sums(p, ["units_gross", "units_removed", "units_net", "permits_adding"], "n_permits")
+    pv = hex_year_sums(p, PERMIT_SUMS, "n_permits")
 
     # --- hex x year table
-    years = range(2009, 2027)
-    grid = pd.MultiIndex.from_product([hexes["h3"], years], names=["h3", "year"]).to_frame(index=False)
-    hy = grid.merge(av, on=["h3", "year"], how="left").merge(pv, on=["h3", "year"], how="left")
-    for c in ["units_gross", "units_removed", "units_net", "permits_adding", "n_permits"]:
-        hy[c] = hy[c].fillna(0)
-    for c in ["value", "value_real", "tax_muni", "value_res", "value_nonres", "n_res", "n_accounts"]:
-        hy.loc[hy["year"] >= 2012, c] = hy.loc[hy["year"] >= 2012, c].fillna(0)  # no data before 2012
+    hy = area_year_table(hexes["h3"], av, pv, YEARS)
     hy = hy.merge(hexes[["h3", "area_ha", "land_share"]], on="h3", how="left")
     hy = hy.merge(exempt_share, left_on="h3", right_index=True, how="left")
     hy = per_hectare(hy, ["value", "value_real", "tax_muni", "units_gross", "units_net"])

@@ -6,10 +6,14 @@ import pytest
 
 from yeg_growth_atlas.measures import (
     account_tax,
+    area_summary,
+    area_year_table,
     hex_ids,
     hex_year_sums,
     is_residential,
+    likely_exempt_share,
     per_hectare,
+    points_in_polygons,
     rate_lookup,
     ring_shares,
     to_real,
@@ -82,3 +86,60 @@ def test_ring_shares():
     assert r.loc[("vlse", 800), "share"] == pytest.approx(0.3)
     assert r.loc[("vlw", 800), "share"] == 0
     assert (r["citywide"] == 10).all()
+
+
+def test_hex_year_sums_by_other_key():
+    """The same sums work for any area column, such as a neighbourhood."""
+    df = pd.DataFrame({"nb": ["A", "A", None], "year": [2020] * 3, "v": [1.0, 2.0, 5.0]})
+    s = hex_year_sums(df, ["v"], key="nb")
+    assert list(s["nb"]) == ["A"] and s.loc[0, "v"] == 3.0 and s.loc[0, "n"] == 2
+
+
+def test_likely_exempt_share_uses_one_year_of_zoning():
+    """The share counts value on the given zones in the chosen year only."""
+    a = pd.DataFrame({"nb": ["A", "A", "B", "A"], "year": [2023, 2023, 2023, 2022],
+                      "zoning": ["US", "RF1", "RF1", "US"], "value": [30.0, 70.0, 50.0, 999.0]})
+    s = likely_exempt_share(a, "nb", {"US", "AJ"})
+    assert s.name == "likely_exempt_share_2023"
+    assert s["A"] == pytest.approx(0.3) and s["B"] == 0
+
+
+def test_area_year_table_fills_zeros_but_not_before_2012():
+    """Every area gets every year; permit counts fill with 0, assessment sums only from 2012."""
+    acc = pd.DataFrame({"nb": ["A"], "year": [2012], "value": [5.0], "value_real": [5.0], "tax_muni": [1.0],
+                        "value_res": [5.0], "value_nonres": [0.0], "n_res": [1], "n_accounts": [1]})
+    per = pd.DataFrame({"nb": ["B"], "year": [2011], "units_gross": [4], "units_removed": [0], "units_net": [4],
+                        "permits_adding": [1], "n_permits": [1]})
+    t = area_year_table(pd.Series(["A", "B"]), acc, per, range(2011, 2013), key="nb").set_index(["nb", "year"])
+    assert len(t) == 4
+    assert t.loc[("B", 2011), "units_gross"] == 4 and t.loc[("A", 2011), "units_gross"] == 0
+    assert pd.isna(t.loc[("A", 2011), "value"]) and t.loc[("B", 2012), "value"] == 0
+    assert t.loc[("A", 2012), "value"] == 5.0
+
+
+def test_area_summary_change_only_where_built_in_2012():
+    """Change since 2012 is left out where an area was nearly empty in 2012; homes add up by period."""
+    rows = []
+    for nb, v12, v26 in (("old", 1_000_000.0, 900_000.0), ("new", 10_000.0, 2_000_000.0)):
+        for y in (2012, 2016, 2023, 2026):
+            rows.append({"nb": nb, "year": y, "area_ha": 10.0, "units_gross": 5.0, "units_net": 4.0,
+                         "n_accounts": 1, "likely_exempt_share_2023": 0.1,
+                         "value_per_ha": v26 if y == 2026 else v12, "value_real_per_ha": v12,
+                         "tax_muni_per_ha": 1.0})
+    s = area_summary(pd.DataFrame(rows), "nb")
+    assert s.loc["old", "value_real_chg_pct_2012_2026"] == pytest.approx(-10.0)
+    assert pd.isna(s.loc["new", "value_real_chg_pct_2012_2026"])
+    assert s.loc["old", "units_gross_2009_2015"] == 5 and s.loc["old", "units_gross_2016_2026"] == 15
+    assert s.loc["old", "units_gross_per_ha_2016_2026"] == pytest.approx(1.5)
+    assert s.loc["new", "likely_exempt_share_2023"] == pytest.approx(0.1)
+
+
+def test_points_in_polygons():
+    """Each point gets the name of the box it falls in; outside or missing points get None."""
+    import geopandas as gpd
+    from shapely.geometry import box
+
+    polys = gpd.GeoDataFrame({"name": ["west", "east"]}, geometry=[box(0, 0, 1, 1), box(1, 0, 2, 1)],
+                             crs="EPSG:4326")
+    got = points_in_polygons([0.5, 1.5, 0.5, 5.0, np.nan], [0.5, 0.5, 0.5, 5.0, 0.5], polys, "name")
+    assert list(got) == ["west", "east", "west", None, None]

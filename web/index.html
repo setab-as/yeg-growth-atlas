@@ -25,6 +25,12 @@
         <button data-view="vlw">Valley Line West</button>
       </nav>
 
+      <fieldset id="units">
+        <legend>Show by</legend>
+        <label><input type="radio" name="unit" value="hex" checked> Hexagons</label>
+        <label><input type="radio" name="unit" value="hood"> Neighbourhoods</label>
+      </fieldset>
+
       <h2 id="view-title"></h2>
       <p id="view-note" class="note"></p>
 
@@ -48,7 +54,7 @@
 
       <p class="caveat"><strong>Measured, not caused.</strong> These maps show where value and new homes are, not why.
         Tax is at full municipal rates, with tax-exempt property included, so it isn't tax actually paid.
-        Servicing costs aren't counted. Click a hexagon or stop for details.</p>
+        Servicing costs aren't counted. Click an area or stop for details.</p>
 
       <details>
         <summary>Sources and method</summary>
@@ -56,8 +62,9 @@
           used under the Open Government Licence – City of Edmonton. Inflation: Statistics Canada Table 18-10-0005-01
           (Alberta CPI). Line colours: ETS GTFS. Two station points and the Valley Line West map: OpenStreetMap
           contributors (ODbL) and the City's project map. Basemap © OpenStreetMap contributors © CARTO.</p>
-        <p>Hexagons are H3 resolution 9 (about 10 ha), clipped to the city. Per hectare means per hectare of the whole
-          hexagon, roads and parks included. Homes are units on building permits, not completed homes.
+        <p>Hexagons are H3 resolution 9 (about 10 ha), clipped to the city. Neighbourhoods are the City's current
+          boundaries (407), used for every year. Per hectare means per hectare of the whole hexagon or neighbourhood,
+          roads and parks included. Homes are units on building permits, not completed homes.
           <span id="built"></span></p>
         <p><a href="https://github.com/setab-as/yeg-growth-atlas">Code and full method on GitHub</a></p>
       </details>

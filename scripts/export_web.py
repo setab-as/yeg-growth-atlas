@@ -2,7 +2,8 @@
 
     python scripts/export_web.py
 
-Reads outputs/yeg_growth_atlas.gpkg (from export_arcgis.py) and writes
+Reads outputs/yeg_growth_atlas.gpkg (from export_arcgis.py) and
+outputs/neighbourhoods.gpkg (from build_neighbourhoods.py), and writes
 outputs/site/ (index.html, app.js, style.css, data/*.geojson). Open
 outputs/site/index.html through a local server to check it:
 
@@ -19,11 +20,14 @@ from datetime import date
 from pathlib import Path
 
 import geopandas as gpd
+import pandas as pd
 
 from yeg_growth_atlas.web import feature_collection, features, title_case, units_by_year
 
 ROOT = Path(__file__).resolve().parents[1]
 GPKG = ROOT / "outputs" / "yeg_growth_atlas.gpkg"
+HOODS = ROOT / "outputs" / "neighbourhoods.gpkg"
+HOOD_YEAR = ROOT / "data" / "processed" / "neighbourhood_year.parquet"
 WEB = ROOT / "web"
 SITE = ROOT / "outputs" / "site"
 YEARS = range(2009, 2027)
@@ -38,6 +42,8 @@ HEX_PROPS = {
     "h": ("units_gross_2016_2026", 0),
     **{f"u{y}": (f"u{y}", 0) for y in YEARS},
 }
+# Neighbourhoods: the same keys as hexagons, so the page can colour both the same way.
+HOOD_PROPS = {**HEX_PROPS, "n": ("name", None), "a": ("area_ha", 0)}
 VLW_PROPS = {
     "n": ("station_name", None),
     "a": ("area_ha", 0),
@@ -71,6 +77,26 @@ def hexes() -> gpd.GeoDataFrame:
     return h[keep].to_crs("EPSG:4326")
 
 
+def neighbourhoods() -> gpd.GeoDataFrame:
+    """Neighbourhood polygons for the web map, with homes permitted per year as columns.
+
+    Geometry is simplified by about 3 m (in EPSG:3400) to keep the file small;
+    neighbours may then show hairline gaps, which are invisible at city scale.
+
+    Returns:
+        GeoDataFrame in EPSG:4326 with the HOOD_PROPS source columns.
+    """
+    if not HOODS.exists():
+        raise SystemExit(f"{HOODS} not found: run scripts/build_neighbourhoods.py first")
+    n = gpd.read_file(HOODS, layer="neighbourhoods")
+    ny = pd.read_parquet(HOOD_YEAR, columns=["nbhd", "year", "units_gross"])
+    n = n.merge(units_by_year(ny, YEARS, key="nbhd"), left_on="nbhd", right_index=True, how="left")
+    u = [f"u{y}" for y in YEARS]
+    n[u] = n[u].fillna(0)
+    n["geometry"] = n.geometry.to_crs("EPSG:3400").simplify(3).to_crs(n.crs)
+    return n.to_crs("EPSG:4326")
+
+
 def write(name: str, feats: list[dict]) -> None:
     """Write one GeoJSON file into the site's data folder and report its size.
 
@@ -96,6 +122,7 @@ def main() -> None:
     print(f"building {SITE}")
 
     write("hexes", features(hexes(), HEX_PROPS, drop_zero=[f"u{y}" for y in YEARS]))
+    write("hoods", features(neighbourhoods(), HOOD_PROPS, drop_zero=[f"u{y}" for y in YEARS]))
 
     lines = gpd.read_file(GPKG, layer="lines").to_crs("EPSG:4326")
     write("lines", features(lines, {"line": ("line", None), "status": ("status", None)}))

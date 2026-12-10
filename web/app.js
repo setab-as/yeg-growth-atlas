@@ -1,6 +1,6 @@
 // Edmonton growth atlas web map. Data: data/*.geojson, built by scripts/export_web.py.
 // Short property keys (see HEX_PROPS / VLW_PROPS in export_web.py):
-//   hexes: n neighbourhood, a area_ha, v value/ha 2026, t tax/ha 2026 at full rates,
+//   hexes and hoods (neighbourhoods): n name, a area_ha, v value/ha 2026, t tax/ha 2026 at full rates,
 //          c real % change 2012-2026, x likely-exempt share 2023, h homes 2016-2026, u<year> homes that year
 //   vlw:   n stop, a area_ha, d homes/ha, v value/ha, h homes 2016-26, h3 homes 2024-26,
 //          dp homes on approved DPs 2023-26, old share built 1960-79, open share within 800 m of an open line
@@ -15,7 +15,7 @@ const LOW_GREY = "#5e6166";
 const VIEWS = {
   value: {
     title: "Assessed value per hectare, 2026",
-    note: "Assessment as of July 1, 2025. Per hectare of the whole hexagon, roads and parks included.",
+    note: (u) => `Assessment as of July 1, 2025. Per hectare of the whole ${u}, roads and parks included.`,
     filter: [">", ["coalesce", ["get", "v"], 0], 0],
     colour: ["step", ["get", "v"], LOW_GREY, 1e6, PURPLES6[0], 3e6, PURPLES6[1], 5e6, PURPLES6[2],
       7e6, PURPLES6[3], 10e6, PURPLES6[4], 20e6, PURPLES6[5]],
@@ -24,7 +24,7 @@ const VIEWS = {
   },
   change: {
     title: "Change in value per hectare since 2012, after inflation",
-    note: "2012 to 2026, in 2025 dollars. Only hexagons that were already built up in 2012.",
+    note: (u) => `2012 to 2026, in 2025 dollars. Only ${u}s that were already built up in 2012.`,
     filter: ["has", "c"],
     colour: ["step", ["get", "c"], "#b35806", -50, "#e08214", -20, "#fdb863", -5, "#8d9095",
       5, "#d8daeb", 20, "#b2abd2", 50, "#8073ac", 100, "#542788"],
@@ -34,23 +34,35 @@ const VIEWS = {
   },
   homes: {
     title: "New homes permitted",
-    note: "Homes added on building permits in each hexagon that year: permitted, not completed.",
-    legend: [[PURPLES6[0], "1–4"], [PURPLES6[1], "5–19"], [PURPLES6[3], "20–49"], [PURPLES6[4], "50–199"],
-      [PURPLES6[5], "200 and up"]],
+    note: (u) => `Homes added on building permits in each ${u} that year: permitted, not completed.`
+      + (u === "neighbourhood" ? " Big neighbourhoods collect more homes simply by being big." : ""),
+    legend: (u) => homesBreaks(u).legend,
   },
   vlw: {
     title: "Valley Line West before it opens",
-    note: "Homes per hectare around each future stop, 2026. Each area is the land closer to that stop than to "
+    note: () => "Homes per hectare around each future stop, 2026. Each area is the land closer to that stop than to "
       + "any other, within 800 m. Construction is due to finish in 2028, then testing.",
     legend: [[PURPLES6[0], "under 5"], [PURPLES6[1], "5–10"], [PURPLES6[2], "10–15"], [PURPLES6[4], "15–40"],
       [PURPLES6[5], "40 and up"]],
   },
 };
 
-function homesColour(year) {
-  const u = ["coalesce", ["get", `u${year}`], 0];
-  return ["step", u, PURPLES6[0], 5, PURPLES6[1], 20, PURPLES6[3], 50, PURPLES6[4], 200, PURPLES6[5]];
+// Homes permitted in one year. Neighbourhoods are about 20 times the size of a hexagon, so they get higher breaks.
+function homesBreaks(u) {
+  const b = u === "neighbourhood" ? [10, 50, 100, 300] : [5, 20, 50, 200];
+  const c = [PURPLES6[0], PURPLES6[1], PURPLES6[3], PURPLES6[4], PURPLES6[5]];
+  return {
+    colour: (year) => ["step", ["coalesce", ["get", `u${year}`], 0], c[0], b[0], c[1], b[1], c[2], b[2], c[3], b[3], c[4]],
+    legend: [[c[0], `1–${b[0] - 1}`], [c[1], `${b[0]}–${b[1] - 1}`], [c[2], `${b[1]}–${b[2] - 1}`],
+      [c[3], `${b[2]}–${b[3] - 1}`], [c[4], `${b[3]} and up`]],
+  };
 }
+
+// Which areas the map is drawn by: H3 hexagons or the City's neighbourhood polygons.
+const UNITS = {
+  hex: { word: "hexagon", fill: "hex-fill", extra: ["hex-hover"] },
+  hood: { word: "neighbourhood", fill: "hood-fill", extra: ["hood-line", "hood-hover"] },
+};
 
 const money = (v) => v == null ? "–" : v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : `$${Math.round(v / 1e3)}k`;
 const num = (v) => v == null ? "0" : Math.round(v).toLocaleString("en-CA");
@@ -59,6 +71,7 @@ const signed = (v) => v == null ? "not measured" : `${v > 0 ? "+" : ""}${Math.ro
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
 
 let view = "value";
+let unit = "hex";
 let year = 2024;
 let timer = null;
 
@@ -83,11 +96,21 @@ map.on("load", async () => {
   // Put data under the basemap's place labels so names stay readable.
   const firstLabel = map.getStyle().layers.find((l) => l.type === "symbol")?.id;
   const src = (id) => map.addSource(id, { type: "geojson", data: `data/${id}.geojson`, generateId: true });
-  ["hexes", "lines", "stations", "rings", "boundary", "vlw"].forEach(src);
+  ["hexes", "hoods", "lines", "stations", "rings", "boundary", "vlw"].forEach(src);
 
   map.addLayer({ id: "hex-fill", type: "fill", source: "hexes", paint: { "fill-opacity": 0.88 } }, firstLabel);
   map.addLayer({
     id: "hex-hover", type: "line", source: "hexes",
+    paint: { "line-color": "#ffffff", "line-width": 2,
+      "line-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 1, 0] },
+  }, firstLabel);
+
+  map.addLayer({ id: "hood-fill", type: "fill", source: "hoods", layout: { visibility: "none" },
+    paint: { "fill-opacity": 0.88 } }, firstLabel);
+  map.addLayer({ id: "hood-line", type: "line", source: "hoods", layout: { visibility: "none" },
+    paint: { "line-color": "#1b1d20", "line-width": 0.7 } }, firstLabel);
+  map.addLayer({
+    id: "hood-hover", type: "line", source: "hoods", layout: { visibility: "none" },
     paint: { "line-color": "#ffffff", "line-width": 2,
       "line-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 1, 0] },
   }, firstLabel);
@@ -136,16 +159,17 @@ map.on("load", async () => {
   setView(view);
   document.getElementById("loading")?.remove();
   hoverOn("hex-fill", "hexes");
+  hoverOn("hood-fill", "hoods");
   hoverOn("vlw-fill", "vlw");
 
   map.on("click", (e) => {
-    const hit = map.queryRenderedFeatures(e.point, { layers: ["stations", "vlw-fill", "hex-fill"] })[0];
+    const hit = map.queryRenderedFeatures(e.point, { layers: ["stations", "vlw-fill", "hex-fill", "hood-fill"] })[0];
     if (!hit) return;
     const html = hit.layer.id === "stations" ? stationPopup(hit.properties)
-      : hit.layer.id === "vlw-fill" ? vlwPopup(hit.properties) : hexPopup(hit.properties);
+      : hit.layer.id === "vlw-fill" ? vlwPopup(hit.properties) : areaPopup(hit.properties);
     new maplibregl.Popup({ maxWidth: "300px" }).setLngLat(e.lngLat).setHTML(html).addTo(map);
   });
-  ["stations", "hex-fill", "vlw-fill"].forEach((id) => {
+  ["stations", "hex-fill", "hood-fill", "vlw-fill"].forEach((id) => {
     map.on("mouseenter", id, () => { map.getCanvas().style.cursor = "pointer"; });
     map.on("mouseleave", id, () => { map.getCanvas().style.cursor = ""; });
   });
@@ -174,32 +198,42 @@ function setView(name) {
   if (!map.getLayer("hex-fill")) return; // panel only until the map has loaded
   const v = VIEWS[name];
   const isVlw = name === "vlw";
-  map.setLayoutProperty("hex-fill", "visibility", isVlw ? "none" : "visible");
-  map.setLayoutProperty("hex-hover", "visibility", isVlw ? "none" : "visible");
-  map.setLayoutProperty("vlw-fill", "visibility", isVlw ? "visible" : "none");
-  map.setLayoutProperty("vlw-line", "visibility", isVlw ? "visible" : "none");
-  map.setLayoutProperty("rings", "visibility", isVlw ? "none" : "visible");
+  const show = (id, on) => map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
+  for (const [key, u] of Object.entries(UNITS)) [u.fill, ...u.extra].forEach((id) => show(id, !isVlw && key === unit));
+  show("vlw-fill", isVlw);
+  show("vlw-line", isVlw);
+  show("rings", !isVlw);
+  if (isVlw) return;
 
+  const fill = UNITS[unit].fill;
   if (name === "homes") {
-    map.setFilter("hex-fill", [">", ["coalesce", ["get", `u${year}`], 0], 0]);
-    map.setPaintProperty("hex-fill", "fill-color", homesColour(year));
-  } else if (!isVlw) {
-    map.setFilter("hex-fill", v.filter);
-    map.setPaintProperty("hex-fill", "fill-color", v.colour);
+    map.setFilter(fill, [">", ["coalesce", ["get", `u${year}`], 0], 0]);
+    map.setPaintProperty(fill, "fill-color", homesBreaks(UNITS[unit].word).colour(year));
+  } else {
+    map.setFilter(fill, v.filter);
+    map.setPaintProperty(fill, "fill-color", v.colour);
   }
+}
+
+function setUnit(u) {
+  unit = u;
+  setView(view);
 }
 
 function renderPanel(name) {
   const v = VIEWS[name];
   const isVlw = name === "vlw";
+  const word = UNITS[unit].word;
+  const legend = typeof v.legend === "function" ? v.legend(word) : v.legend;
+  document.getElementById("units").hidden = isVlw;
   document.querySelectorAll("#views button").forEach((b) => b.classList.toggle("on", b.dataset.view === name));
   document.getElementById("view-title").textContent = name === "homes" ? `${v.title}, ${year}` : v.title;
-  document.getElementById("view-note").textContent = v.note;
+  document.getElementById("view-note").textContent = v.note(word);
   document.getElementById("year-box").hidden = name !== "homes";
   document.getElementById("legend").innerHTML =
-    (name === "homes" ? '<div class="lg-head">Homes in the hexagon that year</div>' : "")
+    (name === "homes" ? `<div class="lg-head">Homes in the ${word} that year</div>` : "")
     + (isVlw ? '<div class="lg-head">Homes per hectare</div>' : "")
-    + v.legend.map(([c, label]) => `<div class="lg-row"><span class="sw" style="background:${c}"></span>${label}</div>`).join("");
+    + legend.map(([c, label]) => `<div class="lg-row"><span class="sw" style="background:${c}"></span>${label}</div>`).join("");
 }
 
 function setYear(y) {
@@ -216,7 +250,7 @@ function stop() {
   document.getElementById("play").setAttribute("aria-label", "Play years");
 }
 
-function hexPopup(p) {
+function areaPopup(p) {
   const rows = [
     ["Assessed value per ha (2026)", money(p.v)],
     ["Municipal tax per ha at full rates (2026)", money(p.t)],
@@ -225,7 +259,9 @@ function hexPopup(p) {
   ];
   if (view === "homes") rows.push([`Homes permitted in ${year}`, num(p[`u${year}`])]);
   if (p.x) rows.push(["Value likely tax-exempt (2023)", pct(p.x)]);
-  return popup(p.n || "Hexagon", rows, `Hexagon of ${p.a} ha. Measured, not caused.`);
+  const word = UNITS[unit].word;
+  const title = p.n || word[0].toUpperCase() + word.slice(1);
+  return popup(title, rows, `${word[0].toUpperCase() + word.slice(1)} of ${num(p.a)} ha. Measured, not caused.`);
 }
 
 function vlwPopup(p) {
@@ -255,6 +291,7 @@ function popup(title, rows, foot) {
 // Controls
 renderPanel(view);
 document.querySelectorAll("#views button").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
+document.querySelectorAll('input[name="unit"]').forEach((r) => r.addEventListener("change", () => setUnit(r.value)));
 document.getElementById("year").addEventListener("input", (e) => { stop(); setYear(+e.target.value); });
 document.getElementById("play").addEventListener("click", () => {
   if (timer) return stop();
