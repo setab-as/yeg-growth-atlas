@@ -2,6 +2,7 @@
 // Short property keys (see HEX_PROPS / VLW_PROPS in export_web.py):
 //   hexes and hoods (neighbourhoods): n name, a area_ha, v value/ha 2026, t tax/ha 2026 at full rates,
 //          c real % change 2012-2026, x likely-exempt share 2023, h homes 2016-2026, u<year> homes that year
+//   hoods also: V value 2026, T tax at full rates 2026, k property accounts 2026 (totals)
 //   vlw:   n stop, a area_ha, d homes/ha, v value/ha, h homes 2016-26, h3 homes 2024-26,
 //          dp homes on approved DPs 2023-26, old share built 1960-79, open share within 800 m of an open line
 
@@ -68,7 +69,9 @@ const UNITS = {
   hood: { word: "neighbourhood", fill: "hood-fill", extra: ["hood-line", "hood-hover"] },
 };
 
-const money = (v) => v == null ? "–" : v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : `$${Math.round(v / 1e3)}k`;
+const money = (v) => v == null ? "–" : v >= 1e9 ? `$${(v / 1e9).toFixed(2)}B`
+  : v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : `$${Math.round(v / 1e3)}k`;
+const perHa = (v, a) => v == null || !a ? "–" : (v / a).toFixed(1);
 const num = (v) => v == null ? "0" : Math.round(v).toLocaleString("en-CA");
 const pct = (v) => v == null ? "–" : `${Math.round(v * 100)}%`;
 const signed = (v) => v == null ? "not measured" : `${v > 0 ? "+" : ""}${Math.round(v)}%`;
@@ -171,7 +174,7 @@ map.on("load", async () => {
     if (!hit) return;
     const html = hit.layer.id === "stations" ? stationPopup(hit.properties)
       : hit.layer.id === "vlw-fill" ? vlwPopup(hit.properties) : areaPopup(hit.properties);
-    new maplibregl.Popup({ maxWidth: "300px" }).setLngLat(e.lngLat).setHTML(html).addTo(map);
+    new maplibregl.Popup({ maxWidth: "340px" }).setLngLat(e.lngLat).setHTML(html).addTo(map);
   });
   ["stations", "hex-fill", "hood-fill", "vlw-fill"].forEach((id) => {
     map.on("mouseenter", id, () => { map.getCanvas().style.cursor = "pointer"; });
@@ -255,6 +258,7 @@ function stop() {
 }
 
 function areaPopup(p) {
+  if (unit === "hood") return hoodPopup(p);
   const rows = [
     ["Assessed value per ha (2026)", money(p.v)],
     ["Municipal tax per ha at full rates (2026)", money(p.t)],
@@ -266,6 +270,22 @@ function areaPopup(p) {
   const word = UNITS[unit].word;
   const title = p.n || word[0].toUpperCase() + word.slice(1);
   return popup(title, rows, `${word[0].toUpperCase() + word.slice(1)} of ${num(p.a)} ha. These figures describe the area and don't show what caused them.`);
+}
+
+// Neighbourhoods get two columns: per hectare (comparable between areas) and the whole neighbourhood.
+function hoodPopup(p) {
+  const rows = [
+    ["Assessed value (2026)", money(p.v), money(p.V)],
+    ["Municipal tax at full rates (2026)", money(p.t), money(p.T)],
+    ["Homes permitted 2016–2026", perHa(p.h, p.a), num(p.h)],
+  ];
+  if (view === "homes") rows.push([`Homes permitted in ${year}`, perHa(p[`u${year}`], p.a), num(p[`u${year}`])]);
+  rows.push(["Properties assessed (2026)", perHa(p.k, p.a), num(p.k)]);
+  rows.push(["Change since 2012, after inflation", signed(p.c)]);
+  if (p.x) rows.push(["Value likely tax-exempt (2023)", pct(p.x)]);
+  return popup(p.n || "Neighbourhood", rows,
+    `${num(p.a)} ha. A condo unit counts as one property, and so does a whole rental building. `
+    + "These figures describe the area and don't show what caused them.", ["", "Per ha", "Total"]);
 }
 
 function vlwPopup(p) {
@@ -287,9 +307,18 @@ function stationPopup(p) {
   return popup(p.n, [["Line", line], ["Status", status]], "");
 }
 
-function popup(title, rows, foot) {
-  return `<div class="pop"><h3>${esc(title)}</h3><table>${rows.map(([k, v]) =>
-    `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>${foot ? `<div class="foot">${esc(foot)}</div>` : ""}</div>`;
+// rows: [label, value] or, with a head, [label, value, value]; a two-item row in a
+// three-column table spans both value columns.
+function popup(title, rows, foot, head) {
+  const cols = head ? head.length : 2;
+  const th = head ? `<tr>${head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr>` : "";
+  const tr = ([k, ...vals]) => `<tr><td>${esc(k)}</td>${vals.map((v, i) => {
+    const span = vals.length === 1 && cols === 3 ? ' colspan="2"' : "";
+    const cls = i === vals.length - 1 ? "num total" : "num";
+    return `<td class="${cls}"${span}>${esc(v)}</td>`;
+  }).join("")}</tr>`;
+  return `<div class="pop"><h3>${esc(title)}</h3><table>${th}${rows.map(tr).join("")}</table>`
+    + `${foot ? `<div class="foot">${esc(foot)}</div>` : ""}</div>`;
 }
 
 // Controls

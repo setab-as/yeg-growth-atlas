@@ -43,8 +43,10 @@ HEX_PROPS = {
     "h": ("units_gross_2016_2026", 0),
     **{f"u{y}": (f"u{y}", 0) for y in YEARS},
 }
-# Neighbourhoods: the same keys as hexagons, so the page can colour both the same way.
-HOOD_PROPS = {**HEX_PROPS, "n": ("name", None), "a": ("area_ha", 0)}
+# Neighbourhoods: the same keys as hexagons, so the page can colour both the same way, plus totals
+# for the pop-up: V value 2026, T tax at full rates 2026, k property accounts 2026.
+HOOD_PROPS = {**HEX_PROPS, "n": ("name", None), "a": ("area_ha", 0),
+              "V": ("value_2026", 0), "T": ("tax_full_rate_2026", 0), "k": ("accounts_2026", 0)}
 VLW_PROPS = {
     "n": ("station_name", None),
     "a": ("area_ha", 0),
@@ -85,7 +87,8 @@ def neighbourhoods() -> gpd.GeoDataFrame:
     neighbours may then show hairline gaps, which are invisible at city scale.
 
     Returns:
-        GeoDataFrame in EPSG:4326 with the HOOD_PROPS source columns.
+        GeoDataFrame in EPSG:4326 with the HOOD_PROPS source columns,
+        including 2026 value and tax totals.
     """
     if not HOODS.exists():
         raise SystemExit(f"{HOODS} not found: run scripts/build_neighbourhoods.py first")
@@ -94,6 +97,9 @@ def neighbourhoods() -> gpd.GeoDataFrame:
     n = n.merge(units_by_year(ny, YEARS, key="nbhd"), left_on="nbhd", right_index=True, how="left")
     u = [f"u{y}" for y in YEARS]
     n[u] = n[u].fillna(0)
+    # Totals from the per-hectare figures and the exact (unrounded) area.
+    n["value_2026"] = n["value_per_ha_2026"] * n["area_ha"]
+    n["tax_full_rate_2026"] = n["tax_full_rate_per_ha_2026"] * n["area_ha"]
     n["geometry"] = n.geometry.to_crs("EPSG:3400").simplify(3).to_crs(n.crs)
     return n.to_crs("EPSG:4326")
 
