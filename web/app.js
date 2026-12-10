@@ -38,7 +38,7 @@ const VIEWS = {
   },
   homes: {
     title: "New homes permitted",
-    note: (u) => `Homes added on building permits in each ${u} that year: permitted, not completed.`
+    note: (u) => `Homes approved on building permits in each ${u} that year. Some may not be built yet.`
       + (u === "neighbourhood" ? " Big neighbourhoods collect more homes simply by being big." : ""),
     legend: (u) => homesBreaks(u).legend,
   },
@@ -265,7 +265,7 @@ function areaPopup(p) {
   if (p.x) rows.push(["Value likely tax-exempt (2023)", pct(p.x)]);
   const word = UNITS[unit].word;
   const title = p.n || word[0].toUpperCase() + word.slice(1);
-  return popup(title, rows, `${word[0].toUpperCase() + word.slice(1)} of ${num(p.a)} ha. Measured, not caused.`);
+  return popup(title, rows, `${word[0].toUpperCase() + word.slice(1)} of ${num(p.a)} ha. These figures describe the area and don't show what caused them.`);
 }
 
 function vlwPopup(p) {
@@ -278,7 +278,7 @@ function vlwPopup(p) {
     ["Homes built 1960–1979", pct(p.old)],
   ];
   const served = p.open >= 0.5 ? " Mostly within 800 m of an existing line already." : "";
-  return popup(`${p.n} stop`, rows, `Area ${p.a} ha.${served} Before the line opens: a baseline, not an effect.`);
+  return popup(`${p.n} stop`, rows, `Area ${p.a} ha.${served} Recorded before the line opens, as a starting point to compare against later.`);
 }
 
 function stationPopup(p) {
