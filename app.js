@@ -5,6 +5,10 @@
 //   vlw:   n stop, a area_ha, d homes/ha, v value/ha, h homes 2016-26, h3 homes 2024-26,
 //          dp homes on approved DPs 2023-26, old share built 1960-79, open share within 800 m of an open line
 
+// Build stamp from the script's own URL (app.js?v=...), added to data URLs so a rebuild is never mixed
+// with copies the browser cached from the last one.
+const VERSION = new URL(document.currentScript.src).searchParams.get("v") || "dev";
+
 const BASEMAP = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json";
 const LINE_COLOURS = { Capital: "#0081BC", Metro: "#FF0000", "Valley Line SE": "#008000", "Valley Line West": "#008000" };
 
@@ -95,7 +99,7 @@ map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-right");
 map.on("load", async () => {
   // Put data under the basemap's place labels so names stay readable.
   const firstLabel = map.getStyle().layers.find((l) => l.type === "symbol")?.id;
-  const src = (id) => map.addSource(id, { type: "geojson", data: `data/${id}.geojson`, generateId: true });
+  const src = (id) => map.addSource(id, { type: "geojson", data: `data/${id}.geojson?v=${VERSION}`, generateId: true });
   ["hexes", "hoods", "lines", "stations", "rings", "boundary", "vlw"].forEach(src);
 
   map.addLayer({ id: "hex-fill", type: "fill", source: "hexes", paint: { "fill-opacity": 0.88 } }, firstLabel);
@@ -175,7 +179,7 @@ map.on("load", async () => {
   });
 
   try {
-    const meta = await (await fetch("data/meta.json")).json();
+    const meta = await (await fetch(`data/meta.json?v=${VERSION}`)).json();
     document.getElementById("built").textContent = `Data snapshot: ${meta.snapshot}. Built ${meta.built}.`;
   } catch (_) { /* meta is optional */ }
 });
