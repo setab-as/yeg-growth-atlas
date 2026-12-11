@@ -20,7 +20,10 @@ import shapely
 from yeg_growth_atlas.hexes import CRS_LONLAT, CRS_METRIC
 
 CITY = "City of Edmonton"
-KINDS = ("Road", "Alley")
+TYPES = ("Road", "Alley")  # centreline types kept from the Road Network
+# Output kinds: "Road" is a local or collector street, "Arterial" a road the City classes as arterial
+# (through routes such as Whitemud Drive or 170 Street, which serve the whole city).
+KINDS = ("Road", "Alley", "Arterial")
 
 
 def city_roads(df: pd.DataFrame) -> gpd.GeoDataFrame:
@@ -28,16 +31,20 @@ def city_roads(df: pd.DataFrame) -> gpd.GeoDataFrame:
 
     Args:
         df: Road Network rows read through `opendata.read_raw`, with
-            `centerline_type`, `responsible_party_description` and
-            `geometry` (WKT text in EPSG:4326).
+            `centerline_type`, `responsible_party_description`,
+            `functional_class_code_description` and `geometry` (WKT text in
+            EPSG:4326).
 
     Returns:
-        GeoDataFrame in EPSG:4326 with `kind` ("Road" or "Alley") and
-        line geometry; rows without a geometry are dropped.
+        GeoDataFrame in EPSG:4326 with `kind` ("Road" for local and
+        collector streets, "Arterial", or "Alley") and line geometry; rows
+        without a geometry are dropped.
     """
-    keep = df["centerline_type"].isin(KINDS) & (df["responsible_party_description"] == CITY)
+    keep = df["centerline_type"].isin(TYPES) & (df["responsible_party_description"] == CITY)
     d = df.loc[keep & df["geometry"].notna() & (df["geometry"] != "")]
-    g = gpd.GeoDataFrame({"kind": d["centerline_type"].to_numpy()},
+    arterial = (d["centerline_type"] == "Road") & d["functional_class_code_description"].fillna("").str.startswith("Arterial")
+    kind = d["centerline_type"].where(~arterial, "Arterial")
+    g = gpd.GeoDataFrame({"kind": kind.to_numpy()},
                          geometry=gpd.GeoSeries.from_wkt(d["geometry"].to_numpy(), crs=CRS_LONLAT))
     return g[~g.geometry.is_empty].reset_index(drop=True)
 
@@ -60,7 +67,7 @@ def length_by_polygon(lines: gpd.GeoDataFrame, polygons: gpd.GeoDataFrame, key: 
     `edge_m` from every polygon are left out.
 
     Args:
-        lines: Lines with a `kind` column ("Road" or "Alley"), any CRS.
+        lines: Lines with a `kind` column ("Road", "Alley" or "Arterial"), any CRS.
         polygons: Areas with an id column `key`, any CRS.
         key: Name of the polygons' id column.
         edge_m: Distance in metres within which a piece is shared with an area.
@@ -68,7 +75,8 @@ def length_by_polygon(lines: gpd.GeoDataFrame, polygons: gpd.GeoDataFrame, key: 
 
     Returns:
         DataFrame indexed by every `key` in `polygons` (in their order) with
-        float columns `road_m` and `alley_m`, 0 where an area has none.
+        float columns `road_m`, `alley_m` and `arterial_m`, 0 where an area
+        has none.
     """
     ln = lines.to_crs(CRS_METRIC).explode(index_parts=False)
     ln = ln[ln.length > 0].reset_index(drop=True)  # a few City lines have both points in one place
@@ -82,7 +90,7 @@ def length_by_polygon(lines: gpd.GeoDataFrame, polygons: gpd.GeoDataFrame, key: 
     hit["m"] = hit["m"] / hit.groupby(level=0)[key].transform("size")
     out = hit.pivot_table(index=key, columns="kind", values="m", aggfunc="sum")
     out = out.reindex(index=polygons[key], columns=list(KINDS)).fillna(0.0).astype(float)
-    out.columns = ["road_m", "alley_m"]
+    out.columns = ["road_m", "alley_m", "arterial_m"]
     out.index.name = key
     return out
 

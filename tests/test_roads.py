@@ -37,6 +37,8 @@ def test_city_roads_keeps_only_city_roads_and_alleys():
         "centerline_type": ["Road", "Alley", "Road", "Railway", "Road", "Road"],
         "responsible_party_description": ["City of Edmonton", "City of Edmonton", "Province of Alberta",
                                           "Canadian National Railway", "Private Organization", "City of Edmonton"],
+        "functional_class_code_description": ["Local-Residential", None, "Local-Residential", None,
+                                              "Local-Private", "Local-Residential"],
         "geometry": [_wkt_4326(seg)] * 5 + [None],
     })
     out = city_roads(df)
@@ -105,3 +107,26 @@ def test_is_corridor_flags_henday_and_river_valley_pieces_by_name():
     names = pd.Series(["Anthony Henday South West", "River Valley Laurier", "Anthony Henday",
                        "Riverdale", "Henderson Estates", "Laurier Heights", None])
     assert is_corridor(names).tolist() == [True, True, True, False, False, False, False]
+
+
+def test_city_roads_marks_arterials():
+    """City roads classed as arterial get kind "Arterial"; local and collector streets stay "Road"."""
+    seg = LineString([(X0, Y0), (X0 + 50, Y0)])
+    df = pd.DataFrame({
+        "centerline_type": ["Road", "Road", "Road", "Alley"],
+        "responsible_party_description": ["City of Edmonton"] * 4,
+        "functional_class_code_description": ["Arterial-Class C (Truck Route, Low speeds)", "Local-Residential",
+                                              "Collector-Industrial (Adjoining lots zoned > 50% Industrial)", None],
+        "geometry": [_wkt_4326(seg)] * 4,
+    })
+    assert city_roads(df)["kind"].tolist() == ["Arterial", "Road", "Road", "Alley"]
+
+
+def test_length_by_polygon_counts_arterials_separately():
+    """Arterial length goes in its own column and not in road_m."""
+    polys = _squares("A")
+    lines = _lines([("Arterial", LineString([(X0 + 10, Y0 + 50), (X0 + 70, Y0 + 50)])),
+                    ("Road", LineString([(X0 + 10, Y0 + 30), (X0 + 30, Y0 + 30)]))])
+    out = length_by_polygon(lines, polys, "nbhd")
+    assert out.loc["A", "arterial_m"] == pytest.approx(60, abs=0.01)
+    assert out.loc["A", "road_m"] == pytest.approx(20, abs=0.01)

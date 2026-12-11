@@ -45,10 +45,12 @@ HEX_PROPS = {
 }
 # Neighbourhoods: the same keys as hexagons, so the page can colour both the same way, plus totals
 # for the pop-up: V value 2026, T tax at full rates 2026, k property accounts 2026; and the road
-# measure (neighbourhoods only): r City road m, l City alley m, q tax per metre of road 2026.
+# measure (neighbourhoods only): r City local and collector street m, l alley m, A arterial m,
+# q tax per metre of street and alley 2026, Q the same with arterials counted.
 HOOD_PROPS = {**HEX_PROPS, "n": ("name", None), "a": ("area_ha", 0),
               "V": ("value_2026", 0), "T": ("tax_full_rate_2026", 0), "k": ("accounts_2026", 0),
-              "r": ("road_m", 0), "l": ("alley_m", 0), "q": ("tax_per_road_m_2026", 0)}
+              "r": ("road_m", 0), "l": ("alley_m", 0), "A": ("arterial_m", 0),
+              "q": ("tax_per_road_m_2026", 0), "Q": ("tax_per_all_road_m_2026", 0)}
 VLW_PROPS = {
     "n": ("station_name", None),
     "k": ("residential_accounts_2026", 0),
