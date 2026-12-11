@@ -88,3 +88,10 @@ def test_write_manifest_merges_by_file(tmp_path):
     write_manifest([{"file": "a.csv", "bytes": 1}], m)
     write_manifest([{"file": "a.csv", "bytes": 2}, {"file": "b.csv", "bytes": 3}], m)
     assert json.loads(m.read_text()) == [{"file": "a.csv", "bytes": 2}, {"file": "b.csv", "bytes": 3}]
+
+
+def test_road_network_is_registered():
+    """The City's Road Network is in the pull list under its portal id."""
+    from yeg_growth_atlas.opendata import DATASETS
+
+    assert DATASETS["road_network"].socrata_id == "9j8t-zm52"

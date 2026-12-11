@@ -16,6 +16,7 @@ Source: City of Edmonton Open Data, Open Government Licence – Edmonton.
 | lrt_tracks | `8r95-rjy4` | LRT Tracks | 2026-12-08 | 0.0 | 3 | 3 |
 | neighbourhoods | `65fr-66s6` | City of Edmonton - Neighbourhoods | 2026-12-08 | 2.7 | 689 | 9 |
 | boundary_history | `c2wd-nyfn` | City of Edmonton - Boundary (Annexation) History | 2026-12-08 | 0.4 | 36 | 7 |
+| road_network | `9j8t-zm52` | Road Network | 2026-12-11 | 19.8 | 53,954 | 29 |
 
 ## Rows per year
 
@@ -49,3 +50,4 @@ Source: City of Edmonton Open Data, Open Government Licence – Edmonton.
 - LRT routes / tracks (3 rows) cover Capital, Metro and Valley Line SE only. The City stop table has 54 platform points (2 per station) and lacks NAIT/Blatchford Market, Blatchford Gate and all of Valley Line West. Those come from OpenStreetMap and the City's VLW project map (KML) via `scripts/pull_extra.py`.
 - CSV headers are display names; read through `opendata.read_raw` (snake_case).
 - Building permits record demolitions as negative `units_added`. Removals fall from ~−500/yr (2009–2018) to ~−35 to −200/yr (2019–2024): with the development-permit drop, this points to a change in how permits were recorded in 2019.
+- Road Network (pulled 2026-12-11): 53,954 centrelines. Only `centerline_type` Road or Alley with `responsible_party_description` "City of Edmonton" are used (5,043 km of road, 1,312 km of alley); provincial roads (the Henday), private roads, other municipalities' roads and railways are left out. Lengths are centreline lengths: no widths or lane counts are published.

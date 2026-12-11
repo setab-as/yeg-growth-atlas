@@ -19,7 +19,7 @@ import pandas as pd
 
 # Run as a script, so the other scripts in this folder import directly.
 from build_geography import city_boundary
-from build_measures import BASE_YEAR, LIKELY_EXEMPT_ZONES, OUT, PROC, REF, YEARS, assessments
+from build_measures import BASE_YEAR, LIKELY_EXEMPT_ZONES, OUT, PROC, RAW, REF, YEARS, assessments
 
 from yeg_growth_atlas.hexes import CRS_METRIC
 from yeg_growth_atlas.measures import (
@@ -34,9 +34,14 @@ from yeg_growth_atlas.measures import (
     points_in_polygons,
     rate_lookup,
 )
+from yeg_growth_atlas.opendata import latest_raw, read_raw
+from yeg_growth_atlas.roads import city_roads, length_by_polygon, per_metre
 
 KEY = "nbhd"  # the City's neighbourhood number, as text
 GPKG = OUT / "neighbourhoods.gpkg"
+# Below this much City road and alley a neighbourhood gets no tax-per-metre figure: river valley and park
+# neighbourhoods would otherwise show huge or meaningless ratios. Set after looking at the distribution.
+MIN_ROAD_M = 1_000
 
 
 def neighbourhoods() -> gpd.GeoDataFrame:
@@ -51,6 +56,40 @@ def neighbourhoods() -> gpd.GeoDataFrame:
     g = g.rename(columns={"neighbourhood_number": KEY, "descriptive_name": "name"})
     g["area_ha"] = g.to_crs(CRS_METRIC).area / 10_000
     return g[[KEY, "name", "planning_district", "civic_ward", "area_ha", "geometry"]].reset_index(drop=True)
+
+
+def add_road_measure(s: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    """Add City road and alley metres and 2026 tax per metre of road to the neighbourhoods.
+
+    Args:
+        s: Neighbourhoods with `tax_full_rate_per_ha_2026` and `area_ha`.
+
+    Returns:
+        `s` with `road_m`, `alley_m` and `tax_per_road_m_2026` (NaN below
+        MIN_ROAD_M of road and alley).
+
+    Raises:
+        SystemExit: If the Road Network has not been pulled.
+    """
+    path = latest_raw(RAW, "road_network")
+    if path is None:
+        raise SystemExit("road_network not pulled: run scripts/pull.py road_network")
+    roads = city_roads(read_raw(path))
+    s = s.merge(length_by_polygon(roads, s, KEY), left_on=KEY, right_index=True, how="left")
+    metres = s["road_m"] + s["alley_m"]
+    s["tax_per_road_m_2026"] = per_metre(s["tax_full_rate_per_ha_2026"] * s["area_ha"], metres, MIN_ROAD_M)
+
+    whole = roads.to_crs(CRS_METRIC).length.groupby(roads["kind"]).sum()
+    print(f"\nCity road {whole.get('Road', 0) / 1e3:,.0f} km and alley {whole.get('Alley', 0) / 1e3:,.0f} km "
+          f"({path.name}); inside neighbourhoods {s['road_m'].sum() / 1e3:,.0f} km and "
+          f"{s['alley_m'].sum() / 1e3:,.0f} km")
+    low = s[metres < MIN_ROAD_M].sort_values("road_m")
+    print(f"{len(low)} neighbourhoods under {MIN_ROAD_M:,} m of City road and alley:")
+    print(low[["name", "area_ha", "road_m", "alley_m", "tax_full_rate_per_ha_2026"]].to_string(
+        index=False, float_format=lambda x: f"{x:,.0f}"))
+    q = s["tax_per_road_m_2026"].quantile([0.1, 0.25, 0.5, 0.75, 0.9, 0.95, 1.0])
+    print("tax per metre of road, 2026 ($/m):", ", ".join(f"p{int(k * 100)} {v:,.0f}" for k, v in q.items()))
+    return s
 
 
 def main() -> None:
@@ -83,6 +122,7 @@ def main() -> None:
     ny.to_parquet(PROC / "neighbourhood_year.parquet", index=False)
 
     s = hoods.merge(area_summary(ny, KEY), left_on=KEY, right_index=True, how="left")
+    s = add_road_measure(s)
     OUT.mkdir(parents=True, exist_ok=True)
     if GPKG.exists():
         GPKG.unlink()
