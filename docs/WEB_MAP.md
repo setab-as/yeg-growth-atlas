@@ -8,7 +8,7 @@ neighbourhood polygons ("Show by"); Valley Line West draws one point per future 
 | View | Shows | Colours |
 |---|---|---|
 | Value | Assessed value per hectare, 2026. The pop-ups also give the change since 2012 after inflation | Near-black for no assessed property (parks, river valley, roads), grey under $1M, then six purples: $1–3M, 3–5, 5–7, 7–10, 10–20, $20M+ (the same breaks as the Pro map) |
-| Value → Tax per metre of road | Municipal tax at full rates, 2026, divided by the length of City-maintained roads and alleys; neighbourhoods only, because hexagons cut streets at arbitrary points | Near-black for little or no City road (under 1 km: river valley, parks, private roads), then six purples: under $100, 100–250, 250–400, 400–600, 600–1,000, $1,000+ per metre |
+| Value → Tax per metre of road | Municipal tax at full rates, 2026, divided by the length of City-maintained roads and alleys; neighbourhoods only, because hexagons cut streets at arbitrary points | Near-black for little or no City road (under 1 km: Henday corridor, river valley, parks, private roads), then six purples: under $100, 100–250, 250–400, 400–600, 600–1,000, $1,000+ per metre |
 | New homes | Homes permitted per hexagon or neighbourhood in one year, with a year slider (2009–2026) and play button | Purples. Hexagons: 1–4, 5–19, 20–49, 50–199, 200+. Neighbourhoods (about 20 times bigger): 1–9, 10–49, 50–99, 100–299, 300+ |
 | Valley Line West | One circle per future stop, its area in proportion to the homes in that stop's area (land closer to it than to any other stop, within 800 m), labelled, with a ranked list in the sidebar; a click opens the baseline numbers | One purple; reference circles for 1,000, 3,000 and 7,500 homes |
 
@@ -18,8 +18,9 @@ hexagons, placed in today's neighbourhood boundaries by their coordinates, so th
 look pale per hectare; that's the trade-off against hexagons, which are all the same size.
 
 The road measure uses the City's Road Network (`9j8t-zm52`), keeping only roads and alleys the City maintains
-(provincial roads such as the Henday, private roads and railways are left out). Lengths are centreline lengths,
-cut at neighbourhood boundaries; road width, age and condition aren't published, so the ratio compares how much
+(provincial roads such as the Henday, private roads and railways are left out). Lengths are centreline lengths.
+Neighbourhood edges mostly follow arterials, so road within 15 m of more than one neighbourhood is shared evenly
+between them rather than credited to whichever side its centreline wobbles onto. Road width, age and condition aren't published, so the ratio compares how much
 tax each metre of street carries and says nothing about what the streets cost.
 
 LRT lines use ETS's own colours from its GTFS feed (`routes.txt`): Capital `#0081BC`, Metro `#FF0000`,
@@ -31,7 +32,8 @@ colour.
 
 - `web/index.html`, `web/app.js`, `web/style.css`: the page (committed on `main`).
 - `scripts/export_web.py`: copies the page and writes `outputs/site/data/*.geojson` from
-  `outputs/yeg_growth_atlas.gpkg` and `outputs/neighbourhoods.gpkg` (about 3 MB in all). Short property keys are listed at the top of `app.js`.
+  `outputs/yeg_growth_atlas.gpkg` and `outputs/neighbourhoods.gpkg` (about 3 MB in all), including
+  `vlw_stops.geojson`: the 16 Valley Line West stop points with their baseline figures. Short property keys are listed at the top of `app.js`.
 - `src/yeg_growth_atlas/web.py`: rounding and GeoJSON helpers, tested in `tests/test_web.py`.
 
 ## Build and check locally

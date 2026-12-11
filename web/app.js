@@ -56,16 +56,16 @@ const ROAD = {
   filter: null,
   colour: ["case", ["has", "q"], ["step", ["get", "q"], PURPLES6[0], 100, PURPLES6[1], 250, PURPLES6[2], 400,
     PURPLES6[3], 600, PURPLES6[4], 1000, PURPLES6[5]], EMPTY],
-  legend: [[EMPTY, "Little or no City road (river valley, parks, private roads)"], [PURPLES6[0], "under $100"],
+  legend: [[EMPTY, "Little or no City road (Henday corridor, river valley, parks, private roads)"], [PURPLES6[0], "under $100"],
     [PURPLES6[1], "$100–250"], [PURPLES6[2], "$250–400"], [PURPLES6[3], "$400–600"], [PURPLES6[4], "$600–1,000"],
     [PURPLES6[5], "$1,000 and up"]],
 };
 
 // Valley Line West circles: area in proportion to homes, so radius grows with the square root.
-// DOT_K = pixels per sqrt(home) at zoom 11; the largest stop (about 7,900 homes) is then about 22 px.
+// DOT_K = pixels per sqrt(home), the same at every zoom so the legend's reference circles always match;
+// the largest stop (about 7,900 homes) is about 22 px.
 const DOT_K = 0.25;
-const dotRadius = ["interpolate", ["linear"], ["zoom"], 9, ["*", DOT_K * 0.6, ["sqrt", ["get", "k"]]],
-  11, ["*", DOT_K, ["sqrt", ["get", "k"]]], 14, ["*", DOT_K * 2, ["sqrt", ["get", "k"]]]];
+const dotRadius = ["*", DOT_K, ["sqrt", ["get", "k"]]];
 let vlwStops = []; // features of vlw_stops.geojson, for the ranked list
 
 // Homes permitted in one year. Neighbourhoods are about 20 times the size of a hexagon, so they get higher breaks.
@@ -176,7 +176,9 @@ map.on("load", async () => {
   const font = map.getStyle().layers.map((l) => l.layout?.["text-font"])
     .find((f) => Array.isArray(f) && f.every((n) => typeof n === "string" && !n.includes("Italic")));
   map.addLayer({
-    id: "vlw-dots", type: "circle", source: "vlw_stops", layout: { visibility: "none" },
+    // Smaller stops draw on top, so a big circle never hides a small one from a click.
+    id: "vlw-dots", type: "circle", source: "vlw_stops",
+    layout: { visibility: "none", "circle-sort-key": ["-", ["get", "k"]] },
     paint: { "circle-radius": dotRadius, "circle-color": PURPLES6[4], "circle-opacity": 0.85,
       "circle-stroke-color": "#ffffff",
       "circle-stroke-width": ["case", ["boolean", ["feature-state", "hover"], false], 2.5, 1] },
@@ -199,7 +201,7 @@ map.on("load", async () => {
     if (!hit) return;
     const html = hit.layer.id === "stations" ? stationPopup(hit.properties)
       : hit.layer.id === "vlw-dots" ? vlwPopup(hit.properties) : areaPopup(hit.properties);
-    new maplibregl.Popup({ maxWidth: "340px" }).setLngLat(e.lngLat).setHTML(html).addTo(map);
+    openPopup(e.lngLat, html);
   });
   ["stations", "hex-fill", "hood-fill", "vlw-dots"].forEach((id) => {
     map.on("mouseenter", id, () => { map.getCanvas().style.cursor = "pointer"; });
@@ -323,7 +325,7 @@ function hoodPopup(p) {
   if (view === "homes") rows.push([`Homes permitted in ${year}`, perHa(p[`u${year}`], p.a), num(p[`u${year}`])]);
   rows.push(["Properties assessed (2026)", perHa(p.k, p.a), num(p.k)]);
   rows.push(["City road and alley", "", p.r || p.l ? `${(((p.r || 0) + (p.l || 0)) / 1000).toFixed(1)} km` : "–"]);
-  rows.push(["Tax per metre of road (2026)", p.q == null ? "–" : `$${num(p.q)}`]);
+  rows.push(["Tax at full rates per metre of road (2026)", p.q == null ? "–" : `$${num(p.q)}`]);
   rows.push(["Change since 2012, after inflation", signed(p.c)]);
   if (p.x) rows.push(["Value likely tax-exempt (2023)", pct(p.x)]);
   return popup(p.n || "Neighbourhood", rows,
@@ -331,13 +333,20 @@ function hoodPopup(p) {
     + "These figures describe the area and don't show what caused them.", ["", "Per ha", "Total"]);
 }
 
-// Reference circles drawn at the zoom-11 scale used on the map.
+// Reference circles at the map's scale.
 function vlwLegend() {
   const item = (k) => {
     const d = 2 * DOT_K * Math.sqrt(k);
     return `<span class="item"><span class="dot" style="width:${d}px;height:${d}px"></span>${num(k)}</span>`;
   };
   return `<div class="lg-head">Homes in each stop's area (2026)</div><div class="dot-row">${[1000, 3000, 7500].map(item).join("")}</div>`;
+}
+
+// One pop-up at a time: clicks in the sidebar don't close the map's pop-ups, so replace the last one.
+let openPopupRef = null;
+function openPopup(lngLat, html) {
+  openPopupRef?.remove();
+  openPopupRef = new maplibregl.Popup({ maxWidth: "340px" }).setLngLat(lngLat).setHTML(html).addTo(map);
 }
 
 // Ranked list of the stops; a click flies to the stop and opens its pop-up.
@@ -351,7 +360,7 @@ function renderVlwList() {
   list.querySelectorAll("li").forEach((li) => li.addEventListener("click", () => {
     const f = rows[+li.dataset.i];
     map.flyTo({ center: f.geometry.coordinates, zoom: 13 });
-    new maplibregl.Popup({ maxWidth: "340px" }).setLngLat(f.geometry.coordinates).setHTML(vlwPopup(f.properties)).addTo(map);
+    openPopup(f.geometry.coordinates, vlwPopup(f.properties));
   }));
 }
 
