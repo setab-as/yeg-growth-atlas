@@ -7,6 +7,7 @@ import pandas as pd
 import pytest
 
 from yeg_growth_atlas.web import (
+    stops_with_baseline,
     clean_value,
     feature_collection,
     features,
@@ -61,3 +62,27 @@ def test_title_case_neighbourhoods():
     assert title_case("OLIVER") == "Oliver"
     assert title_case("UNIVERSITY OF ALBERTA") == "University of Alberta"
     assert title_case(None) is None
+
+
+def _stations():
+    """Two VLW stop points with the City's spellings."""
+    import geopandas as gpd
+    from shapely.geometry import Point
+    return gpd.GeoDataFrame({"station_name": ["Alex Decoteau", "Wîhkwêntôwin"]},
+                            geometry=[Point(-113.50, 53.54), Point(-113.52, 53.54)], crs="EPSG:4326")
+
+
+def test_stops_with_baseline_joins_on_station_key():
+    """Baseline rows join to stop points even when names differ in case and accents."""
+    base = pd.DataFrame({"station_name": ["alex decoteau", "Wihkwentowin"], "residential_accounts_2026": [10, 20]})
+    out = stops_with_baseline(_stations(), base)
+    assert len(out) == 2
+    assert out.geom_type.eq("Point").all()
+    assert dict(zip(out["residential_accounts_2026"], out.geometry.x)) == {10: -113.50, 20: -113.52}
+
+
+def test_stops_with_baseline_raises_on_unmatched_stop():
+    """A baseline stop with no point raises and names the stop."""
+    base = pd.DataFrame({"station_name": ["Alex Decoteau", "Nowhere"], "residential_accounts_2026": [10, 5]})
+    with pytest.raises(ValueError, match="Nowhere"):
+        stops_with_baseline(_stations(), base)

@@ -134,3 +134,38 @@ def title_case(name: Any) -> Any:
     small = {"of", "and", "the"}
     words = name.title().split(" ")
     return " ".join(w.lower() if i and w.lower() in small else w for i, w in enumerate(words))
+
+
+def stops_with_baseline(stations: "gpd.GeoDataFrame", baseline: pd.DataFrame,
+                        name_col: str = "station_name") -> "gpd.GeoDataFrame":
+    """Put each baseline row on its stop's point.
+
+    Names are matched through `hexes.station_key`, so case, accents and the
+    Cree syllabics in some City names don't break the join. A baseline stop
+    with no point is an error rather than a silently missing circle.
+
+    Args:
+        stations: Stop points with a `name_col` column (the caller filters
+            them to one line).
+        baseline: One row per stop with a `name_col` column and the figures.
+        name_col: Name column in both tables.
+
+    Returns:
+        GeoDataFrame of points, one per baseline row, with every baseline
+        column and the stations' CRS.
+
+    Raises:
+        ValueError: If any baseline stop has no matching point; the message
+            lists them.
+    """
+    import geopandas as gpd
+
+    from yeg_growth_atlas.hexes import station_key
+
+    pts = stations[[name_col, "geometry"]].assign(_k=stations[name_col].map(station_key))
+    pts = pts.drop_duplicates("_k").set_index("_k")["geometry"]
+    keys = baseline[name_col].map(station_key)
+    missing = baseline.loc[~keys.isin(pts.index), name_col].tolist()
+    if missing:
+        raise ValueError(f"no stop point for: {', '.join(missing)}")
+    return gpd.GeoDataFrame(baseline.reset_index(drop=True), geometry=pts.loc[keys].to_numpy(), crs=stations.crs)

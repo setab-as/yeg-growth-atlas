@@ -23,7 +23,7 @@ from pathlib import Path
 import geopandas as gpd
 import pandas as pd
 
-from yeg_growth_atlas.web import feature_collection, features, title_case, units_by_year
+from yeg_growth_atlas.web import feature_collection, features, stops_with_baseline, title_case, units_by_year
 
 ROOT = Path(__file__).resolve().parents[1]
 GPKG = ROOT / "outputs" / "yeg_growth_atlas.gpkg"
@@ -44,11 +44,14 @@ HEX_PROPS = {
     **{f"u{y}": (f"u{y}", 0) for y in YEARS},
 }
 # Neighbourhoods: the same keys as hexagons, so the page can colour both the same way, plus totals
-# for the pop-up: V value 2026, T tax at full rates 2026, k property accounts 2026.
+# for the pop-up: V value 2026, T tax at full rates 2026, k property accounts 2026; and the road
+# measure (neighbourhoods only): r City road m, l City alley m, q tax per metre of road 2026.
 HOOD_PROPS = {**HEX_PROPS, "n": ("name", None), "a": ("area_ha", 0),
-              "V": ("value_2026", 0), "T": ("tax_full_rate_2026", 0), "k": ("accounts_2026", 0)}
+              "V": ("value_2026", 0), "T": ("tax_full_rate_2026", 0), "k": ("accounts_2026", 0),
+              "r": ("road_m", 0), "l": ("alley_m", 0), "q": ("tax_per_road_m_2026", 0)}
 VLW_PROPS = {
     "n": ("station_name", None),
+    "k": ("residential_accounts_2026", 0),
     "a": ("area_ha", 0),
     "d": ("residential_accounts_per_ha", 1),
     "v": ("value_per_ha_2026", 0),
@@ -182,8 +185,10 @@ def main() -> None:
     b = gpd.read_file(GPKG, layer="boundary").to_crs("EPSG:4326")
     write("boundary", features(b, {"n": ("name", None)}))
 
-    vlw = gpd.read_file(GPKG, layer="vlw_baseline").to_crs("EPSG:4326")
-    write("vlw", features(vlw, VLW_PROPS))
+    # Valley Line West: one point per future stop, carrying its catchment's baseline figures.
+    vlw = gpd.read_file(GPKG, layer="vlw_baseline", read_geometry=False)
+    stops = stops_with_baseline(st[st["line"] == "Valley Line West"], vlw)
+    write("vlw_stops", features(stops, VLW_PROPS))
 
     snapshot = vlw["snapshot"].iloc[0] if "snapshot" in vlw else ""
     (SITE / "data" / "meta.json").write_text(json.dumps(
