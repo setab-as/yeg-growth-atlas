@@ -2,7 +2,8 @@
 // Short property keys (see HEX_PROPS / VLW_PROPS in export_web.py):
 //   hexes and hoods (neighbourhoods): n name, a area_ha, v value/ha 2026, t tax/ha 2026 at full rates,
 //          c real % change 2012-2026, x likely-exempt share 2023, h homes 2016-2026, u<year> homes that year
-//   hoods also: V value 2026, T tax at full rates 2026, k property accounts 2026 (totals)
+//   hoods also: V value 2026, T tax at full rates 2026, k property accounts 2026 (totals),
+//          r City road m, l City alley m, q tax per metre of City road 2026
 //   vlw:   n stop, a area_ha, d homes/ha, v value/ha, h homes 2016-26, h3 homes 2024-26,
 //          dp homes on approved DPs 2023-26, old share built 1960-79, open share within 800 m of an open line
 
@@ -16,10 +17,9 @@ const LINE_COLOURS = { Capital: "#0081BC", Metro: "#FF0000", "Valley Line SE": "
 // Colour scales. Sequential = one hue, light to dark; diverging = two hues around a grey middle.
 const PURPLES6 = ["#dadaeb", "#bcbddc", "#9e9ac8", "#807dba", "#6a51a3", "#4a1486"];
 const LOW_GREY = "#5e6166";
-// Areas with no assessed property, and (change view) areas built up only after 2012: plain darks that
-// sit just above the basemap, so gaps read as deliberate.
+// Areas with no assessed property (or, for the road measure, little City road): a plain dark that sits
+// just above the basemap, so gaps read as deliberate.
 const EMPTY = "#2a2c30";
-const NEW_SINCE = "#45484e";
 const hasValue = [">", ["coalesce", ["get", "v"], 0], 0];
 
 const VIEWS = {
@@ -31,17 +31,6 @@ const VIEWS = {
       7e6, PURPLES6[3], 10e6, PURPLES6[4], 20e6, PURPLES6[5]], EMPTY],
     legend: [[EMPTY, "No assessed property (parks, river valley, roads)"], [LOW_GREY, "under $1M"], [PURPLES6[0], "$1–3M"], [PURPLES6[1], "$3–5M"], [PURPLES6[2], "$5–7M"],
       [PURPLES6[3], "$7–10M"], [PURPLES6[4], "$10–20M"], [PURPLES6[5], "$20M and up"]],
-  },
-  change: {
-    title: "Change in value per hectare since 2012, after inflation",
-    note: (u) => `2012 to 2026, in 2025 dollars. Change is measured only where the ${u} was already built up in 2012.`,
-    filter: null,
-    colour: ["case", ["has", "c"], ["step", ["get", "c"], "#b35806", -50, "#e08214", -20, "#fdb863", -5, "#8d9095",
-      5, "#d8daeb", 20, "#b2abd2", 50, "#8073ac", 100, "#542788"], hasValue, NEW_SINCE, EMPTY],
-    legend: [[EMPTY, "No assessed property (parks, river valley, roads)"], [NEW_SINCE, "Built up after 2012"],
-      ["#b35806", "fell more than 50%"], ["#e08214", "fell 20–50%"], ["#fdb863", "fell 5–20%"],
-      ["#8d9095", "within 5%"], ["#d8daeb", "rose 5–20%"], ["#b2abd2", "rose 20–50%"],
-      ["#8073ac", "rose 50–100%"], ["#542788", "more than doubled"]],
   },
   homes: {
     title: "New homes permitted",
@@ -56,6 +45,21 @@ const VIEWS = {
     legend: [[PURPLES6[0], "under 5"], [PURPLES6[1], "5–10"], [PURPLES6[2], "10–15"], [PURPLES6[4], "15–40"],
       [PURPLES6[5], "40 and up"]],
   },
+};
+
+// The Value view's second measure, drawn by neighbourhood only: hexagons cut streets at arbitrary
+// points, so a hexagon's ratio would be noise. Breaks from the 2026 spread (median about $350/m).
+const ROAD = {
+  title: "Municipal tax per metre of City road, 2026",
+  note: () => "Tax at full municipal rates divided by the length of City-maintained roads and alleys in each "
+    + "neighbourhood. Length ignores road width, age and condition. This compares areas; it doesn't measure "
+    + "what their streets cost.",
+  filter: null,
+  colour: ["case", ["has", "q"], ["step", ["get", "q"], PURPLES6[0], 100, PURPLES6[1], 250, PURPLES6[2], 400,
+    PURPLES6[3], 600, PURPLES6[4], 1000, PURPLES6[5]], EMPTY],
+  legend: [[EMPTY, "Little or no City road (river valley, parks, private roads)"], [PURPLES6[0], "under $100"],
+    [PURPLES6[1], "$100–250"], [PURPLES6[2], "$250–400"], [PURPLES6[3], "$400–600"], [PURPLES6[4], "$600–1,000"],
+    [PURPLES6[5], "$1,000 and up"]],
 };
 
 // Homes permitted in one year. Neighbourhoods are about 20 times the size of a hexagon, so they get higher breaks.
@@ -84,7 +88,9 @@ const signed = (v) => v == null ? "not measured" : `${v > 0 ? "+" : ""}${Math.ro
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
 
 let view = "value";
-let unit = "hex";
+let measure = "value"; // Value view only: "value" (per hectare) or "road" (tax per metre of road)
+let unit = "hex"; // what is drawn now
+let chosenUnit = "hex"; // what the reader picked; the road measure forces neighbourhoods without changing it
 let year = 2024;
 let timer = null;
 
@@ -204,12 +210,16 @@ function hoverOn(layer, source) {
   map.on("mouseleave", layer, clear);
 }
 
+const roadOn = () => view === "value" && measure === "road";
+const current = () => (roadOn() ? ROAD : VIEWS[view]);
+
 function setView(name) {
   view = name;
+  unit = roadOn() ? "hood" : chosenUnit;
   renderPanel(name);
   if (name !== "homes") stop();
   if (!map.getLayer("hex-fill")) return; // panel only until the map has loaded
-  const v = VIEWS[name];
+  const v = current();
   const isVlw = name === "vlw";
   const show = (id, on) => map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
   for (const [key, u] of Object.entries(UNITS)) [u.fill, ...u.extra].forEach((id) => show(id, !isVlw && key === unit));
@@ -229,16 +239,22 @@ function setView(name) {
 }
 
 function setUnit(u) {
-  unit = u;
+  chosenUnit = u;
   setView(view);
 }
 
+function setMeasure(m) {
+  measure = m;
+  setView("value");
+}
+
 function renderPanel(name) {
-  const v = VIEWS[name];
+  const v = current();
   const isVlw = name === "vlw";
   const word = UNITS[unit].word;
   const legend = typeof v.legend === "function" ? v.legend(word) : v.legend;
-  document.getElementById("units").hidden = isVlw;
+  document.getElementById("units").hidden = isVlw || roadOn();
+  document.getElementById("measure").hidden = name !== "value";
   document.querySelectorAll("#views button").forEach((b) => b.classList.toggle("on", b.dataset.view === name));
   document.getElementById("view-title").textContent = name === "homes" ? `${v.title}, ${year}` : v.title;
   document.getElementById("view-note").textContent = v.note(word);
@@ -291,6 +307,8 @@ function hoodPopup(p) {
   ];
   if (view === "homes") rows.push([`Homes permitted in ${year}`, perHa(p[`u${year}`], p.a), num(p[`u${year}`])]);
   rows.push(["Properties assessed (2026)", perHa(p.k, p.a), num(p.k)]);
+  rows.push(["City road and alley", "", p.r || p.l ? `${(((p.r || 0) + (p.l || 0)) / 1000).toFixed(1)} km` : "–"]);
+  rows.push(["Tax per metre of road (2026)", p.q == null ? "–" : `$${num(p.q)}`]);
   rows.push(["Change since 2012, after inflation", signed(p.c)]);
   if (p.x) rows.push(["Value likely tax-exempt (2023)", pct(p.x)]);
   return popup(p.n || "Neighbourhood", rows,
@@ -335,6 +353,7 @@ function popup(title, rows, foot, head) {
 renderPanel(view);
 document.querySelectorAll("#views button").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
 document.querySelectorAll('input[name="unit"]').forEach((r) => r.addEventListener("change", () => setUnit(r.value)));
+document.querySelectorAll('input[name="measure"]').forEach((r) => r.addEventListener("change", () => setMeasure(r.value)));
 document.getElementById("year").addEventListener("input", (e) => { stop(); setYear(+e.target.value); });
 document.getElementById("play").addEventListener("click", () => {
   if (timer) return stop();

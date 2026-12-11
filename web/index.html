@@ -20,7 +20,6 @@
 
       <nav id="views" aria-label="Map views">
         <button data-view="value" class="on">Value</button>
-        <button data-view="change">Change since 2012</button>
         <button data-view="homes">New homes</button>
         <button data-view="vlw">Valley Line West</button>
       </nav>
@@ -29,6 +28,12 @@
         <legend>Show by</legend>
         <label><input type="radio" name="unit" value="hex" checked> Hexagons</label>
         <label><input type="radio" name="unit" value="hood"> Neighbourhoods</label>
+      </fieldset>
+
+      <fieldset id="measure">
+        <legend>Measure</legend>
+        <label><input type="radio" name="measure" value="value" checked> Value per hectare</label>
+        <label><input type="radio" name="measure" value="road"> Tax per metre of road</label>
       </fieldset>
 
       <h2 id="view-title"></h2>
@@ -56,7 +61,7 @@
         they have changed. They don't explain the reasons.
         Tax is worked out at full municipal rates and includes property that is exempt in reality, such as the
         university and hospitals, so real bills are lower in places.
-        Servicing costs aren't counted. Click an area or stop for details.</p>
+        Servicing costs aren't counted, so no map here shows whether an area pays its way. Click an area or stop for details.</p>
 
       <details>
         <summary>Sources and method</summary>
