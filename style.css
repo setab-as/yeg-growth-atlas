@@ -34,7 +34,10 @@ body { font: 12px/1.45 Verdana, Arial, Helvetica, sans-serif; }
 #units { border: 0; margin: 8px 0 0; padding: 0; font-size: 11px; }
 #units legend { float: left; padding: 0; margin-right: 8px; font-weight: bold; }
 #units label { margin-right: 10px; cursor: pointer; white-space: nowrap; }
-#units[hidden] { display: none; }
+#units[hidden], #measure[hidden] { display: none; }
+#measure { border: 0; margin: 6px 0 0; padding: 0; font-size: 11px; }
+#measure legend { float: left; padding: 0; margin-right: 8px; font-weight: bold; }
+#measure label { margin-right: 10px; cursor: pointer; white-space: nowrap; }
 
 .year-row { display: flex; align-items: center; gap: 6px; margin: 4px 0 8px; }
 #year { flex: 1; }
@@ -42,6 +45,17 @@ body { font: 12px/1.45 Verdana, Arial, Helvetica, sans-serif; }
 #play { font: 11px Verdana, Arial, sans-serif; padding: 2px 6px; cursor: pointer; }
 
 #legend, #lrt-legend { margin: 4px 0 8px; }
+.dot { display: inline-block; border-radius: 50%; background: #6a51a3; border: 1px solid #333333; flex: none; }
+.dot-row { display: flex; align-items: flex-end; gap: 10px; margin: 4px 0 6px; font-size: 11px; }
+.dot-row span.item { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+#vlw-box { margin: 4px 0 8px; }
+#vlw-list { list-style: none; margin: 2px 0 0; padding: 0; font-size: 11px; }
+#vlw-list li { display: grid; grid-template-columns: 112px 1fr 38px; align-items: center; gap: 5px;
+  padding: 1px 2px; cursor: pointer; }
+#vlw-list li:hover { background: #eeeef6; }
+#vlw-list .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #000066; text-decoration: underline; }
+#vlw-list .bar { height: 8px; background: #6a51a3; }
+#vlw-list .ct { text-align: right; }
 .lg-head { color: #444444; font-size: 11px; margin-bottom: 2px; }
 .lg-row { display: flex; align-items: center; gap: 6px; margin: 2px 0; font-size: 11px; }
 .sw { width: 16px; height: 11px; border: 1px solid #666666; flex: none; }

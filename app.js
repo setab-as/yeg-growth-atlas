@@ -2,8 +2,9 @@
 // Short property keys (see HEX_PROPS / VLW_PROPS in export_web.py):
 //   hexes and hoods (neighbourhoods): n name, a area_ha, v value/ha 2026, t tax/ha 2026 at full rates,
 //          c real % change 2012-2026, x likely-exempt share 2023, h homes 2016-2026, u<year> homes that year
-//   hoods also: V value 2026, T tax at full rates 2026, k property accounts 2026 (totals)
-//   vlw:   n stop, a area_ha, d homes/ha, v value/ha, h homes 2016-26, h3 homes 2024-26,
+//   hoods also: V value 2026, T tax at full rates 2026, k property accounts 2026 (totals),
+//          r City road m, l City alley m, q tax per metre of City road 2026
+//   vlw_stops (points): n stop, k homes (residential properties) 2026, a area_ha, d homes/ha, v value/ha, h homes 2016-26, h3 homes 2024-26,
 //          dp homes on approved DPs 2023-26, old share built 1960-79, open share within 800 m of an open line
 
 // Build stamp from the script's own URL (app.js?v=...), added to data URLs so a rebuild is never mixed
@@ -16,10 +17,9 @@ const LINE_COLOURS = { Capital: "#0081BC", Metro: "#FF0000", "Valley Line SE": "
 // Colour scales. Sequential = one hue, light to dark; diverging = two hues around a grey middle.
 const PURPLES6 = ["#dadaeb", "#bcbddc", "#9e9ac8", "#807dba", "#6a51a3", "#4a1486"];
 const LOW_GREY = "#5e6166";
-// Areas with no assessed property, and (change view) areas built up only after 2012: plain darks that
-// sit just above the basemap, so gaps read as deliberate.
+// Areas with no assessed property (or, for the road measure, little City road): a plain dark that sits
+// just above the basemap, so gaps read as deliberate.
 const EMPTY = "#2a2c30";
-const NEW_SINCE = "#45484e";
 const hasValue = [">", ["coalesce", ["get", "v"], 0], 0];
 
 const VIEWS = {
@@ -32,17 +32,6 @@ const VIEWS = {
     legend: [[EMPTY, "No assessed property (parks, river valley, roads)"], [LOW_GREY, "under $1M"], [PURPLES6[0], "$1–3M"], [PURPLES6[1], "$3–5M"], [PURPLES6[2], "$5–7M"],
       [PURPLES6[3], "$7–10M"], [PURPLES6[4], "$10–20M"], [PURPLES6[5], "$20M and up"]],
   },
-  change: {
-    title: "Change in value per hectare since 2012, after inflation",
-    note: (u) => `2012 to 2026, in 2025 dollars. Change is measured only where the ${u} was already built up in 2012.`,
-    filter: null,
-    colour: ["case", ["has", "c"], ["step", ["get", "c"], "#b35806", -50, "#e08214", -20, "#fdb863", -5, "#8d9095",
-      5, "#d8daeb", 20, "#b2abd2", 50, "#8073ac", 100, "#542788"], hasValue, NEW_SINCE, EMPTY],
-    legend: [[EMPTY, "No assessed property (parks, river valley, roads)"], [NEW_SINCE, "Built up after 2012"],
-      ["#b35806", "fell more than 50%"], ["#e08214", "fell 20–50%"], ["#fdb863", "fell 5–20%"],
-      ["#8d9095", "within 5%"], ["#d8daeb", "rose 5–20%"], ["#b2abd2", "rose 20–50%"],
-      ["#8073ac", "rose 50–100%"], ["#542788", "more than doubled"]],
-  },
   homes: {
     title: "New homes permitted",
     note: (u) => `Homes approved on building permits in each ${u} that year. Some may not be built yet.`
@@ -51,12 +40,33 @@ const VIEWS = {
   },
   vlw: {
     title: "Valley Line West before it opens",
-    note: () => "Homes per hectare around each future stop, 2026. Each area is the land closer to that stop than to "
-      + "any other, within 800 m. Construction is due to finish in 2028, then testing.",
-    legend: [[PURPLES6[0], "under 5"], [PURPLES6[1], "5–10"], [PURPLES6[2], "10–15"], [PURPLES6[4], "15–40"],
-      [PURPLES6[5], "40 and up"]],
+    note: () => "Each circle is one future stop, sized by the homes in its area: the land closer to that stop than "
+      + "to any other, within 800 m. Construction is due to finish in 2028, then testing.",
+    legend: [],
   },
 };
+
+// The Value view's second measure, drawn by neighbourhood only: hexagons cut streets at arbitrary
+// points, so a hexagon's ratio would be noise. Breaks from the 2026 spread (median about $350/m).
+const ROAD = {
+  title: "Municipal tax per metre of City road, 2026",
+  note: () => "Tax at full municipal rates divided by the length of City-maintained roads and alleys in each "
+    + "neighbourhood. Length ignores road width, age and condition. This compares areas; it doesn't measure "
+    + "what their streets cost.",
+  filter: null,
+  colour: ["case", ["has", "q"], ["step", ["get", "q"], PURPLES6[0], 100, PURPLES6[1], 250, PURPLES6[2], 400,
+    PURPLES6[3], 600, PURPLES6[4], 1000, PURPLES6[5]], EMPTY],
+  legend: [[EMPTY, "Little or no City road (Henday corridor, river valley, parks, private roads)"], [PURPLES6[0], "under $100"],
+    [PURPLES6[1], "$100–250"], [PURPLES6[2], "$250–400"], [PURPLES6[3], "$400–600"], [PURPLES6[4], "$600–1,000"],
+    [PURPLES6[5], "$1,000 and up"]],
+};
+
+// Valley Line West circles: area in proportion to homes, so radius grows with the square root.
+// DOT_K = pixels per sqrt(home), the same at every zoom so the legend's reference circles always match;
+// the largest stop (about 7,900 homes) is about 22 px.
+const DOT_K = 0.25;
+const dotRadius = ["*", DOT_K, ["sqrt", ["get", "k"]]];
+let vlwStops = []; // features of vlw_stops.geojson, for the ranked list
 
 // Homes permitted in one year. Neighbourhoods are about 20 times the size of a hexagon, so they get higher breaks.
 function homesBreaks(u) {
@@ -84,7 +94,9 @@ const signed = (v) => v == null ? "not measured" : `${v > 0 ? "+" : ""}${Math.ro
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
 
 let view = "value";
-let unit = "hex";
+let measure = "value"; // Value view only: "value" (per hectare) or "road" (tax per metre of road)
+let unit = "hex"; // what is drawn now
+let chosenUnit = "hex"; // what the reader picked; the road measure forces neighbourhoods without changing it
 let year = 2024;
 let timer = null;
 
@@ -109,7 +121,7 @@ map.on("load", async () => {
   // Put data under the basemap's place labels so names stay readable.
   const firstLabel = map.getStyle().layers.find((l) => l.type === "symbol")?.id;
   const src = (id) => map.addSource(id, { type: "geojson", data: `data/${id}.geojson?v=${VERSION}`, generateId: true });
-  ["hexes", "hoods", "lines", "stations", "rings", "boundary", "vlw"].forEach(src);
+  ["hexes", "hoods", "lines", "stations", "rings", "boundary", "vlw_stops"].forEach(src);
 
   map.addLayer({ id: "hex-fill", type: "fill", source: "hexes", paint: { "fill-opacity": 0.88 } }, firstLabel);
   map.addLayer({
@@ -126,16 +138,6 @@ map.on("load", async () => {
     id: "hood-hover", type: "line", source: "hoods", layout: { visibility: "none" },
     paint: { "line-color": "#ffffff", "line-width": 2,
       "line-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 1, 0] },
-  }, firstLabel);
-
-  map.addLayer({
-    id: "vlw-fill", type: "fill", source: "vlw", layout: { visibility: "none" },
-    paint: { "fill-opacity": 0.85, "fill-color": ["step", ["get", "d"], PURPLES6[0], 5, PURPLES6[1], 10,
-      PURPLES6[2], 15, PURPLES6[4], 40, PURPLES6[5]] },
-  }, firstLabel);
-  map.addLayer({
-    id: "vlw-line", type: "line", source: "vlw", layout: { visibility: "none" },
-    paint: { "line-color": "#ffffff", "line-width": ["case", ["boolean", ["feature-state", "hover"], false], 2.5, 0.8] },
   }, firstLabel);
 
   map.addLayer({ id: "boundary", type: "line", source: "boundary",
@@ -169,20 +171,39 @@ map.on("load", async () => {
     },
   });
 
+  // Valley Line West stops, above the lines: circles sized by homes, and their names.
+  // Reuse a basemap font (the glyph server only has those); skip the italic one used for water names.
+  const font = map.getStyle().layers.map((l) => l.layout?.["text-font"])
+    .find((f) => Array.isArray(f) && f.every((n) => typeof n === "string" && !n.includes("Italic")));
+  map.addLayer({
+    // Smaller stops draw on top, so a big circle never hides a small one from a click.
+    id: "vlw-dots", type: "circle", source: "vlw_stops",
+    layout: { visibility: "none", "circle-sort-key": ["-", ["get", "k"]] },
+    paint: { "circle-radius": dotRadius, "circle-color": PURPLES6[4], "circle-opacity": 0.85,
+      "circle-stroke-color": "#ffffff",
+      "circle-stroke-width": ["case", ["boolean", ["feature-state", "hover"], false], 2.5, 1] },
+  });
+  map.addLayer({
+    id: "vlw-labels", type: "symbol", source: "vlw_stops",
+    layout: { visibility: "none", "text-field": ["get", "n"], ...(font ? { "text-font": font } : {}), "text-size": 11,
+      "text-variable-anchor": ["left", "right", "top", "bottom"], "text-radial-offset": 1.4, "text-justify": "auto" },
+    paint: { "text-color": "#ffffff", "text-halo-color": "#1a1a1a", "text-halo-width": 1.5 },
+  });
+
   setView(view);
   document.getElementById("loading")?.remove();
   hoverOn("hex-fill", "hexes");
   hoverOn("hood-fill", "hoods");
-  hoverOn("vlw-fill", "vlw");
+  hoverOn("vlw-dots", "vlw_stops");
 
   map.on("click", (e) => {
-    const hit = map.queryRenderedFeatures(e.point, { layers: ["stations", "vlw-fill", "hex-fill", "hood-fill"] })[0];
+    const hit = map.queryRenderedFeatures(e.point, { layers: ["vlw-dots", "stations", "hex-fill", "hood-fill"] })[0];
     if (!hit) return;
     const html = hit.layer.id === "stations" ? stationPopup(hit.properties)
-      : hit.layer.id === "vlw-fill" ? vlwPopup(hit.properties) : areaPopup(hit.properties);
-    new maplibregl.Popup({ maxWidth: "340px" }).setLngLat(e.lngLat).setHTML(html).addTo(map);
+      : hit.layer.id === "vlw-dots" ? vlwPopup(hit.properties) : areaPopup(hit.properties);
+    openPopup(e.lngLat, html);
   });
-  ["stations", "hex-fill", "hood-fill", "vlw-fill"].forEach((id) => {
+  ["stations", "hex-fill", "hood-fill", "vlw-dots"].forEach((id) => {
     map.on("mouseenter", id, () => { map.getCanvas().style.cursor = "pointer"; });
     map.on("mouseleave", id, () => { map.getCanvas().style.cursor = ""; });
   });
@@ -191,6 +212,8 @@ map.on("load", async () => {
     const meta = await (await fetch(`data/meta.json?v=${VERSION}`)).json();
     document.getElementById("built").textContent = `Data snapshot: ${meta.snapshot}. Built ${meta.built}.`;
   } catch (_) { /* meta is optional */ }
+  vlwStops = (await (await fetch(`data/vlw_stops.geojson?v=${VERSION}`)).json()).features;
+  renderVlwList();
 });
 
 function hoverOn(layer, source) {
@@ -204,18 +227,21 @@ function hoverOn(layer, source) {
   map.on("mouseleave", layer, clear);
 }
 
+const roadOn = () => view === "value" && measure === "road";
+const current = () => (roadOn() ? ROAD : VIEWS[view]);
+
 function setView(name) {
   view = name;
+  unit = roadOn() ? "hood" : chosenUnit;
   renderPanel(name);
   if (name !== "homes") stop();
   if (!map.getLayer("hex-fill")) return; // panel only until the map has loaded
-  const v = VIEWS[name];
+  const v = current();
   const isVlw = name === "vlw";
   const show = (id, on) => map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
   for (const [key, u] of Object.entries(UNITS)) [u.fill, ...u.extra].forEach((id) => show(id, !isVlw && key === unit));
-  show("vlw-fill", isVlw);
-  show("vlw-line", isVlw);
-  show("rings", !isVlw);
+  show("vlw-dots", isVlw);
+  show("vlw-labels", isVlw);
   if (isVlw) return;
 
   const fill = UNITS[unit].fill;
@@ -229,23 +255,30 @@ function setView(name) {
 }
 
 function setUnit(u) {
-  unit = u;
+  chosenUnit = u;
   setView(view);
 }
 
+function setMeasure(m) {
+  measure = m;
+  setView("value");
+}
+
 function renderPanel(name) {
-  const v = VIEWS[name];
+  const v = current();
   const isVlw = name === "vlw";
   const word = UNITS[unit].word;
   const legend = typeof v.legend === "function" ? v.legend(word) : v.legend;
-  document.getElementById("units").hidden = isVlw;
+  document.getElementById("units").hidden = isVlw || roadOn();
+  document.getElementById("measure").hidden = name !== "value";
   document.querySelectorAll("#views button").forEach((b) => b.classList.toggle("on", b.dataset.view === name));
   document.getElementById("view-title").textContent = name === "homes" ? `${v.title}, ${year}` : v.title;
   document.getElementById("view-note").textContent = v.note(word);
   document.getElementById("year-box").hidden = name !== "homes";
+  document.getElementById("vlw-box").hidden = !isVlw;
   document.getElementById("legend").innerHTML =
     (name === "homes" ? `<div class="lg-head">Homes in the ${word} that year</div>` : "")
-    + (isVlw ? '<div class="lg-head">Homes per hectare</div>' : "")
+    + (isVlw ? vlwLegend() : "")
     + legend.map(([c, label]) => `<div class="lg-row"><span class="sw" style="background:${c}"></span>${label}</div>`).join("");
 }
 
@@ -291,6 +324,8 @@ function hoodPopup(p) {
   ];
   if (view === "homes") rows.push([`Homes permitted in ${year}`, perHa(p[`u${year}`], p.a), num(p[`u${year}`])]);
   rows.push(["Properties assessed (2026)", perHa(p.k, p.a), num(p.k)]);
+  rows.push(["City road and alley", "", p.r || p.l ? `${(((p.r || 0) + (p.l || 0)) / 1000).toFixed(1)} km` : "–"]);
+  rows.push(["Tax at full rates per metre of road (2026)", p.q == null ? "–" : `$${num(p.q)}`]);
   rows.push(["Change since 2012, after inflation", signed(p.c)]);
   if (p.x) rows.push(["Value likely tax-exempt (2023)", pct(p.x)]);
   return popup(p.n || "Neighbourhood", rows,
@@ -298,8 +333,40 @@ function hoodPopup(p) {
     + "These figures describe the area and don't show what caused them.", ["", "Per ha", "Total"]);
 }
 
+// Reference circles at the map's scale.
+function vlwLegend() {
+  const item = (k) => {
+    const d = 2 * DOT_K * Math.sqrt(k);
+    return `<span class="item"><span class="dot" style="width:${d}px;height:${d}px"></span>${num(k)}</span>`;
+  };
+  return `<div class="lg-head">Homes in each stop's area (2026)</div><div class="dot-row">${[1000, 3000, 7500].map(item).join("")}</div>`;
+}
+
+// One pop-up at a time: clicks in the sidebar don't close the map's pop-ups, so replace the last one.
+let openPopupRef = null;
+function openPopup(lngLat, html) {
+  openPopupRef?.remove();
+  openPopupRef = new maplibregl.Popup({ maxWidth: "340px" }).setLngLat(lngLat).setHTML(html).addTo(map);
+}
+
+// Ranked list of the stops; a click flies to the stop and opens its pop-up.
+function renderVlwList() {
+  const rows = [...vlwStops].sort((a, b) => (b.properties.k || 0) - (a.properties.k || 0));
+  const max = rows[0]?.properties.k || 1;
+  const list = document.getElementById("vlw-list");
+  list.innerHTML = rows.map((f, i) => `<li data-i="${i}" title="${esc(f.properties.n)}"><span class="nm">${esc(f.properties.n)}</span>`
+    + `<span class="bar" style="width:${Math.max(2, 100 * (f.properties.k || 0) / max)}%"></span>`
+    + `<span class="ct">${num(f.properties.k)}</span></li>`).join("");
+  list.querySelectorAll("li").forEach((li) => li.addEventListener("click", () => {
+    const f = rows[+li.dataset.i];
+    map.flyTo({ center: f.geometry.coordinates, zoom: 13 });
+    openPopup(f.geometry.coordinates, vlwPopup(f.properties));
+  }));
+}
+
 function vlwPopup(p) {
   const rows = [
+    ["Homes (2026)", num(p.k)],
     ["Homes per hectare (2026)", p.d?.toFixed(1)],
     ["Assessed value per ha (2026)", money(p.v)],
     ["Homes permitted 2016–2026", num(p.h)],
@@ -335,6 +402,7 @@ function popup(title, rows, foot, head) {
 renderPanel(view);
 document.querySelectorAll("#views button").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
 document.querySelectorAll('input[name="unit"]').forEach((r) => r.addEventListener("change", () => setUnit(r.value)));
+document.querySelectorAll('input[name="measure"]').forEach((r) => r.addEventListener("change", () => setMeasure(r.value)));
 document.getElementById("year").addEventListener("input", (e) => { stop(); setYear(+e.target.value); });
 document.getElementById("play").addEventListener("click", () => {
   if (timer) return stop();

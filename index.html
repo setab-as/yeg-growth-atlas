@@ -6,7 +6,7 @@
   <title>Edmonton growth atlas</title>
   <meta name="description" content="Assessed value per hectare, new homes and the LRT in Edmonton, 2009–2026, from City of Edmonton open data.">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-  <link rel="stylesheet" href="style.css?v=27073a31">
+  <link rel="stylesheet" href="style.css?v=cbfde8fb">
 </head>
 <body>
   <div id="map" role="region" aria-label="Map of Edmonton"></div>
@@ -20,7 +20,6 @@
 
       <nav id="views" aria-label="Map views">
         <button data-view="value" class="on">Value</button>
-        <button data-view="change">Change since 2012</button>
         <button data-view="homes">New homes</button>
         <button data-view="vlw">Valley Line West</button>
       </nav>
@@ -29,6 +28,12 @@
         <legend>Show by</legend>
         <label><input type="radio" name="unit" value="hex" checked> Hexagons</label>
         <label><input type="radio" name="unit" value="hood"> Neighbourhoods</label>
+      </fieldset>
+
+      <fieldset id="measure">
+        <legend>Measure</legend>
+        <label><input type="radio" name="measure" value="value" checked> Value per hectare</label>
+        <label><input type="radio" name="measure" value="road"> Tax per metre of road</label>
       </fieldset>
 
       <h2 id="view-title"></h2>
@@ -44,6 +49,11 @@
 
       <div id="legend" aria-label="Legend"></div>
 
+      <div id="vlw-box" hidden>
+        <div class="lg-head">Stops by homes in their area</div>
+        <ol id="vlw-list" aria-label="Valley Line West stops by homes"></ol>
+      </div>
+
       <div id="lrt-legend">
         <div class="lg-row"><span class="ln" style="background:#0081BC"></span>Capital Line</div>
         <div class="lg-row"><span class="ln" style="background:#FF0000"></span>Metro Line</div>
@@ -56,7 +66,7 @@
         they have changed. They don't explain the reasons.
         Tax is worked out at full municipal rates and includes property that is exempt in reality, such as the
         university and hospitals, so real bills are lower in places.
-        Servicing costs aren't counted. Click an area or stop for details.</p>
+        Servicing costs aren't counted, so no map here shows whether an area pays its way. Click an area or stop for details.</p>
 
       <details>
         <summary>Sources and method</summary>
@@ -74,6 +84,6 @@
   </aside>
 
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-  <script src="app.js?v=27073a31"></script>
+  <script src="app.js?v=cbfde8fb"></script>
 </body>
 </html>
