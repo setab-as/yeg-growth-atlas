@@ -56,7 +56,7 @@ const ROAD = {
   filter: null,
   colour: ["case", ["has", "q"], ["step", ["get", "q"], PURPLES6[0], 100, PURPLES6[1], 250, PURPLES6[2], 400,
     PURPLES6[3], 600, PURPLES6[4], 1000, PURPLES6[5]], EMPTY],
-  legend: [[EMPTY, "Little or no City road (Henday corridor, river valley, parks, private roads)"], [PURPLES6[0], "under $100"],
+  legend: [[EMPTY, "Henday corridor, river valley, or little City road (parks, private roads)"], [PURPLES6[0], "under $100"],
     [PURPLES6[1], "$100–250"], [PURPLES6[2], "$250–400"], [PURPLES6[3], "$400–600"], [PURPLES6[4], "$600–1,000"],
     [PURPLES6[5], "$1,000 and up"]],
 };
@@ -86,7 +86,7 @@ const UNITS = {
 };
 
 const money = (v) => v == null ? "–" : v >= 1e9 ? `$${(v / 1e9).toFixed(2)}B`
-  : v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : `$${Math.round(v / 1e3)}k`;
+  : v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v)}`;
 const perHa = (v, a) => v == null || !a ? "–" : (v / a).toFixed(1);
 const num = (v) => v == null ? "0" : Math.round(v).toLocaleString("en-CA");
 const pct = (v) => v == null ? "–" : `${Math.round(v * 100)}%`;

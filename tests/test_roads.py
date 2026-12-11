@@ -7,7 +7,7 @@ import pytest
 from shapely.geometry import LineString, box
 
 from yeg_growth_atlas.hexes import CRS_METRIC
-from yeg_growth_atlas.roads import city_roads, length_by_polygon, per_metre
+from yeg_growth_atlas.roads import city_roads, is_corridor, length_by_polygon, per_metre
 
 # A point in Edmonton in EPSG:3400, so synthetic shapes sit somewhere sensible.
 X0, Y0 = 30_000, 5_935_000
@@ -98,3 +98,10 @@ def test_length_by_polygon_ignores_zero_length_lines():
                     ("Road", LineString([(X0 + 10, Y0 + 50), (X0 + 40, Y0 + 50)]))])
     out = length_by_polygon(lines, polys, "nbhd")
     assert out.loc["A", "road_m"] == pytest.approx(30, abs=0.01)
+
+
+def test_is_corridor_flags_henday_and_river_valley_pieces_by_name():
+    """The City's Henday and River Valley strips are flagged; ordinary neighbourhoods aren't."""
+    names = pd.Series(["Anthony Henday South West", "River Valley Laurier", "Anthony Henday",
+                       "Riverdale", "Henderson Estates", "Laurier Heights", None])
+    assert is_corridor(names).tolist() == [True, True, True, False, False, False, False]

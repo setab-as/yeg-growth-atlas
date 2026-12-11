@@ -35,7 +35,7 @@ from yeg_growth_atlas.measures import (
     rate_lookup,
 )
 from yeg_growth_atlas.opendata import latest_raw, read_raw
-from yeg_growth_atlas.roads import city_roads, length_by_polygon, per_metre
+from yeg_growth_atlas.roads import city_roads, is_corridor, length_by_polygon, per_metre
 
 KEY = "nbhd"  # the City's neighbourhood number, as text
 GPKG = OUT / "neighbourhoods.gpkg"
@@ -66,7 +66,8 @@ def add_road_measure(s: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
 
     Returns:
         `s` with `road_m`, `alley_m` and `tax_per_road_m_2026` (NaN below
-        MIN_ROAD_M of road and alley).
+        MIN_ROAD_M of road and alley, and for the Henday corridor and River
+        Valley strips, which are mostly highway or parkland).
 
     Raises:
         SystemExit: If the Road Network has not been pulled.
@@ -78,6 +79,9 @@ def add_road_measure(s: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     s = s.merge(length_by_polygon(roads, s, KEY), left_on=KEY, right_index=True, how="left")
     metres = s["road_m"] + s["alley_m"]
     s["tax_per_road_m_2026"] = per_metre(s["tax_full_rate_per_ha_2026"] * s["area_ha"], metres, MIN_ROAD_M)
+    corridor = is_corridor(s["name"])
+    s.loc[corridor, "tax_per_road_m_2026"] = float("nan")
+    print(f"{int(corridor.sum())} Henday corridor and River Valley strips left out of the ratio")
 
     whole = roads.to_crs(CRS_METRIC).length.groupby(roads["kind"]).sum()
     print(f"\nCity road {whole.get('Road', 0) / 1e3:,.0f} km and alley {whole.get('Alley', 0) / 1e3:,.0f} km "

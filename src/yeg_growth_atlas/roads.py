@@ -100,3 +100,23 @@ def per_metre(amount: pd.Series, metres: pd.Series, min_metres: float) -> pd.Ser
         amount is missing.
     """
     return (amount / metres).where(metres >= min_metres, np.nan).astype(float)
+
+
+# The City's neighbourhood layer carves the Henday right-of-way and the river valley into strips named
+# for the neighbourhood beside them. They are mostly highway or parkland, so a tax-per-road ratio there
+# describes the land use, not a community; the road map leaves them out.
+CORRIDOR_PREFIXES = ("Anthony Henday", "River Valley")
+
+
+def is_corridor(names: pd.Series) -> pd.Series:
+    """Flag the City's Henday corridor and River Valley strips by name.
+
+    Args:
+        names: Neighbourhood names (missing values allowed).
+
+    Returns:
+        Boolean Series aligned with `names`: True where the name starts with
+        one of CORRIDOR_PREFIXES followed by a space or the end of the name.
+    """
+    pattern = r"^(?:" + "|".join(CORRIDOR_PREFIXES) + r")(?:\s|$)"
+    return names.fillna("").str.match(pattern)
