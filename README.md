@@ -6,7 +6,7 @@ I'm building an atlas of where Edmonton grows and what its land pays in tax, wit
 
 Edmonton has spent billions on LRT lines, and the City Plan wants half of new homes to come from infill, especially along transit. I wanted to see, using the City's own open data, what has actually happened around the stations. So I'm measuring three things:
 
-- **Tax value per hectare, 2012–2026.** How much assessed value and property tax each part of the city produces for its land, and how that has changed.
+- **Tax value per hectare, 2012–2026.** How much assessed value and property tax each part of the city produces for its land, and how that has changed. I also divide each neighbourhood's municipal tax by the length of City road and alley in it, to compare how much tax each metre of street carries.
 - **Where new housing went, 2009–2026.** What share of the city's new homes were permitted within 400 m and 800 m of an LRT station, year by year and line by line.
 - **A Valley Line West baseline.** A dated snapshot of the corridor from downtown to Lewis Farms before the line opens (construction due to finish in 2028, then testing), so anyone can compare against it afterwards.
 - These numbers are measured, not causal. They show where growth and tax value are, not that the LRT caused them.
