@@ -15,6 +15,7 @@ from __future__ import annotations
 import geopandas as gpd
 import numpy as np
 import pandas as pd
+import shapely
 
 from yeg_growth_atlas.hexes import CRS_LONLAT, CRS_METRIC
 
@@ -41,25 +42,45 @@ def city_roads(df: pd.DataFrame) -> gpd.GeoDataFrame:
     return g[~g.geometry.is_empty].reset_index(drop=True)
 
 
-def length_by_polygon(lines: gpd.GeoDataFrame, polygons: gpd.GeoDataFrame, key: str) -> pd.DataFrame:
-    """Metres of road and of alley inside each polygon.
+# Neighbourhood edges mostly follow arterial roads, and a road's centreline wobbles a few metres either
+# side of the edge. Road within EDGE_M of more than one area is shared evenly between them, so it isn't
+# credited wholly to whichever side the wobble falls on. Lines are measured in pieces of at most PIECE_M.
+EDGE_M = 15.0
+PIECE_M = 10.0
 
-    Lines are cut at polygon edges, so a road crossing two areas counts its
-    part in each and is never counted twice.
+
+def length_by_polygon(lines: gpd.GeoDataFrame, polygons: gpd.GeoDataFrame, key: str,
+                      edge_m: float = EDGE_M, piece_m: float = PIECE_M) -> pd.DataFrame:
+    """Metres of road and of alley in each polygon.
+
+    Each line is cut into pieces of at most `piece_m`. A piece counts in
+    every polygon within `edge_m` of its midpoint, its length shared evenly
+    between them: a road crossing two areas counts its part in each, and a
+    road along a shared edge is split half and half. Pieces farther than
+    `edge_m` from every polygon are left out.
 
     Args:
         lines: Lines with a `kind` column ("Road" or "Alley"), any CRS.
         polygons: Areas with an id column `key`, any CRS.
         key: Name of the polygons' id column.
+        edge_m: Distance in metres within which a piece is shared with an area.
+        piece_m: Longest piece, in metres.
 
     Returns:
         DataFrame indexed by every `key` in `polygons` (in their order) with
         float columns `road_m` and `alley_m`, 0 where an area has none.
     """
-    cut = gpd.overlay(lines.to_crs(CRS_METRIC), polygons[[key, "geometry"]].to_crs(CRS_METRIC),
-                      how="intersection", keep_geom_type=True)
-    cut["m"] = cut.length
-    out = cut.pivot_table(index=key, columns="kind", values="m", aggfunc="sum")
+    ln = lines.to_crs(CRS_METRIC).explode(index_parts=False)
+    ln = ln[ln.length > 0].reset_index(drop=True)  # a few City lines have both points in one place
+    coords, part = shapely.get_coordinates(shapely.segmentize(ln.geometry.to_numpy(), piece_m), return_index=True)
+    same = part[:-1] == part[1:]  # consecutive vertices of the same line make a piece
+    a, b, part = coords[:-1][same], coords[1:][same], part[:-1][same]
+    mid = (a + b) / 2
+    pieces = gpd.GeoDataFrame({"kind": ln["kind"].to_numpy()[part], "m": np.hypot(*(b - a).T)},
+                              geometry=gpd.points_from_xy(mid[:, 0], mid[:, 1]), crs=CRS_METRIC)
+    hit = gpd.sjoin(pieces, polygons[[key, "geometry"]].to_crs(CRS_METRIC), predicate="dwithin", distance=edge_m)
+    hit["m"] = hit["m"] / hit.groupby(level=0)[key].transform("size")
+    out = hit.pivot_table(index=key, columns="kind", values="m", aggfunc="sum")
     out = out.reindex(index=polygons[key], columns=list(KINDS)).fillna(0.0).astype(float)
     out.columns = ["road_m", "alley_m"]
     out.index.name = key

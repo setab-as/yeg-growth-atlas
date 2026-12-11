@@ -71,3 +71,30 @@ def test_per_metre_is_nan_below_minimum():
     out = per_metre(pd.Series([1000.0, 1000.0, np.nan]), pd.Series([100.0, 5.0, 100.0]), 10)
     assert out.iloc[0] == 10.0
     assert np.isnan(out.iloc[1]) and np.isnan(out.iloc[2])
+
+
+def test_length_by_polygon_splits_a_road_on_a_shared_edge_evenly():
+    """A road lying on the edge between two areas is shared half and half, not counted in both."""
+    polys = _squares("A", "B")
+    lines = _lines([("Road", LineString([(X0 + 100, Y0 + 10), (X0 + 100, Y0 + 90)]))])
+    out = length_by_polygon(lines, polys, "nbhd")
+    assert out.loc["A", "road_m"] == pytest.approx(40, abs=0.01)
+    assert out.loc["B", "road_m"] == pytest.approx(40, abs=0.01)
+
+
+def test_length_by_polygon_splits_a_boundary_road_whose_centreline_wobbles_to_one_side():
+    """A road running 5 m inside one area along the shared edge is still shared half and half."""
+    polys = _squares("A", "B")
+    lines = _lines([("Road", LineString([(X0 + 95, Y0 + 10), (X0 + 95, Y0 + 90)]))])
+    out = length_by_polygon(lines, polys, "nbhd")
+    assert out.loc["A", "road_m"] == pytest.approx(40, abs=0.01)
+    assert out.loc["B", "road_m"] == pytest.approx(40, abs=0.01)
+
+
+def test_length_by_polygon_ignores_zero_length_lines():
+    """A road whose two points are the same place (as a few in the City data are) adds nothing and doesn't fail."""
+    polys = _squares("A")
+    lines = _lines([("Road", LineString([(X0 + 50, Y0 + 50), (X0 + 50, Y0 + 50)])),
+                    ("Road", LineString([(X0 + 10, Y0 + 50), (X0 + 40, Y0 + 50)]))])
+    out = length_by_polygon(lines, polys, "nbhd")
+    assert out.loc["A", "road_m"] == pytest.approx(30, abs=0.01)
