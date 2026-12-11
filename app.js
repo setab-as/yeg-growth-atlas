@@ -3,7 +3,8 @@
 //   hexes and hoods (neighbourhoods): n name, a area_ha, v value/ha 2026, t tax/ha 2026 at full rates,
 //          c real % change 2012-2026, x likely-exempt share 2023, h homes 2016-2026, u<year> homes that year
 //   hoods also: V value 2026, T tax at full rates 2026, k property accounts 2026 (totals),
-//          r City road m, l City alley m, q tax per metre of City road 2026
+//          r City local and collector street m, l alley m, A arterial m,
+//          q tax per metre of street and alley 2026, Q the same with arterials counted
 //   vlw_stops (points): n stop, k homes (residential properties) 2026, a area_ha, d homes/ha, v value/ha, h homes 2016-26, h3 homes 2024-26,
 //          dp homes on approved DPs 2023-26, old share built 1960-79, open share within 800 m of an open line
 
@@ -47,18 +48,20 @@ const VIEWS = {
 };
 
 // The Value view's second measure, drawn by neighbourhood only: hexagons cut streets at arbitrary
-// points, so a hexagon's ratio would be noise. Breaks from the 2026 spread (median about $350/m).
+// points, so a hexagon's ratio would be noise. Breaks from the 2026 spread (median about $470/m).
 const ROAD = {
-  title: "Municipal tax per metre of City road, 2026",
-  note: () => "Tax at full municipal rates divided by the length of City-maintained roads and alleys in each "
-    + "neighbourhood. Length ignores road width, age and condition. This compares areas; it doesn't measure "
-    + "what their streets cost.",
+  title: "Municipal tax per metre of local street, 2026",
+  note: () => "Tax at full municipal rates divided by the length of City-maintained local and collector streets "
+    + "and alleys in each neighbourhood. Arterials, which carry traffic for the whole city, are left out, so "
+    + "areas whose shops face arterials score high; the pop-up also gives the figure with arterials counted. "
+    + "Length ignores road width, age and condition. This compares areas; it doesn't measure what their "
+    + "streets cost.",
   filter: null,
-  colour: ["case", ["has", "q"], ["step", ["get", "q"], PURPLES6[0], 100, PURPLES6[1], 250, PURPLES6[2], 400,
-    PURPLES6[3], 600, PURPLES6[4], 1000, PURPLES6[5]], EMPTY],
-  legend: [[EMPTY, "Henday corridor, river valley, or little City road (parks, private roads)"], [PURPLES6[0], "under $100"],
-    [PURPLES6[1], "$100–250"], [PURPLES6[2], "$250–400"], [PURPLES6[3], "$400–600"], [PURPLES6[4], "$600–1,000"],
-    [PURPLES6[5], "$1,000 and up"]],
+  colour: ["case", ["has", "q"], ["step", ["get", "q"], PURPLES6[0], 200, PURPLES6[1], 350, PURPLES6[2], 500,
+    PURPLES6[3], 800, PURPLES6[4], 1500, PURPLES6[5]], EMPTY],
+  legend: [[EMPTY, "Henday corridor, river valley, or little local street (parks, private roads)"],
+    [PURPLES6[0], "under $200"], [PURPLES6[1], "$200–350"], [PURPLES6[2], "$350–500"], [PURPLES6[3], "$500–800"],
+    [PURPLES6[4], "$800–1,500"], [PURPLES6[5], "$1,500 and up"]],
 };
 
 // Valley Line West circles: area in proportion to homes, so radius grows with the square root.
@@ -324,8 +327,11 @@ function hoodPopup(p) {
   ];
   if (view === "homes") rows.push([`Homes permitted in ${year}`, perHa(p[`u${year}`], p.a), num(p[`u${year}`])]);
   rows.push(["Properties assessed (2026)", perHa(p.k, p.a), num(p.k)]);
-  rows.push(["City road and alley", "", p.r || p.l ? `${(((p.r || 0) + (p.l || 0)) / 1000).toFixed(1)} km` : "–"]);
-  rows.push(["Tax at full rates per metre of road (2026)", p.q == null ? "–" : `$${num(p.q)}`]);
+  const km = (m) => (m ? `${(m / 1000).toFixed(1)} km` : "–");
+  rows.push(["Local streets and alleys (City)", "", km((p.r || 0) + (p.l || 0))]);
+  rows.push(["Arterial roads (City)", "", km(p.A)]);
+  rows.push(["Tax at full rates per metre of local street (2026)", p.q == null ? "–" : `$${num(p.q)}`]);
+  rows.push(["… per metre with arterials counted", p.Q == null ? "–" : `$${num(p.Q)}`]);
   rows.push(["Change since 2012, after inflation", signed(p.c)]);
   if (p.x) rows.push(["Value likely tax-exempt (2023)", pct(p.x)]);
   return popup(p.n || "Neighbourhood", rows,
