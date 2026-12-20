@@ -1,5 +1,9 @@
 # yeg-growth-atlas
 
+<a href="https://setab-as.github.io/yeg-growth-atlas/"><img src="docs/img/map-value.png" alt="The atlas's Value view: Edmonton coloured by assessed value per hectare in 2026, darker purple for higher value, with the LRT lines and stations on a dark basemap." width="100%"></a>
+
+<p align="center"><sub>Assessed value per hectare, 2026, with the LRT lines. Click the image to open the live map.</sub></p>
+
 **[Open the interactive map →](https://setab-as.github.io/yeg-growth-atlas/)**
 
 I'm building an atlas of where Edmonton grows and what its land pays in tax, with the LRT on top.
@@ -10,6 +14,21 @@ Edmonton has spent billions on LRT lines, and the City Plan wants half of new ho
 - **Where new housing went, 2009–2026.** What share of the city's new homes were permitted within 400 m and 800 m of an LRT station, year by year and line by line.
 - **A Valley Line West baseline.** A dated snapshot of the corridor from downtown to Lewis Farms before the line opens (construction due to finish in 2028, then testing), so anyone can compare against it afterwards.
 - These numbers are measured, not causal. They show where growth and tax value are, not that the LRT caused them.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/img/chart-new-homes-near-lines.png" alt="Line chart in three panels: the share of Edmonton's new homes permitted within 800 m of the Capital and Metro, Valley Line Southeast and Valley Line West corridors each year from 2009 to 2026, with a dashed line for each corridor's share of existing homes in 2012.">
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/img/map-valley-line-west.png" alt="The atlas's Valley Line West view: the 16 future stops as purple circles sized by the homes around each, with a ranked list of stops in the sidebar.">
+    </td>
+  </tr>
+  <tr>
+    <td valign="top"><sub><b>Where new homes went.</b> Each corridor's share of the city's new homes, year by year, against its share of existing homes (dashed).</sub></td>
+    <td valign="top"><sub><b>Valley Line West, before it opens.</b> The 16 future stops, sized by the homes around each one today.</sub></td>
+  </tr>
+</table>
 
 ## A side measure: tax per metre of street
 
