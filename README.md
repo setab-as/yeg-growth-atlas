@@ -8,6 +8,16 @@
 
 I'm building an atlas of where Edmonton grows and what its land pays in tax, with the LRT on top.
 
+## What I found
+
+- **The share of new homes near LRT stations nearly doubled, from 6.9% to 13.6%.** That compares homes permitted within 800 m of today's Capital, Metro and Valley Line Southeast stations in 2009–2015 and 2016–2026. Those areas are 5.4% of the city's land and hold roughly 12–14% of its homes, so new building there went from lagging to keeping pace. Single years swing between 4% and 22%.
+- **About 90% of the growth in property value came from land that was mostly undeveloped in 2012.** After inflation, the city's assessed value rose 22%, from $196B to $239B (2012–2026). Land that was already built up (worth over $1M per hectare in 2012) rose only 2%.
+- **Valley Line West starts from a level position.** Before it opens, the 13 stops beyond the existing lines have 6.5% of the city's homes and got 6.0% of its new ones (2016–2026). That's the number to check again once trains are running.
+
+These describe what happened; they don't show that the LRT caused it. "Homes" are homes permitted, and existing homes are counted by tax account, which undercounts rental buildings. [`scripts/headline_findings.py`](scripts/headline_findings.py) reproduces every number here.
+
+## What I'm measuring
+
 Edmonton has spent billions on LRT lines, and the City Plan wants half of new homes to come from infill, especially along transit. I wanted to see, using the City's own open data, what has actually happened around the stations. So I'm measuring three things:
 
 - **Tax value per hectare, 2012–2026.** How much assessed value and property tax each part of the city produces for its land, and how that has changed.
@@ -63,6 +73,7 @@ python scripts/geocode_permits.py fill   # places permits with no coordinates
 python scripts/build_measures.py      # value, tax and new homes by hexagon and year
 python scripts/build_neighbourhoods.py   # the same by City neighbourhood (outputs/neighbourhoods.gpkg)
 python scripts/vlw_baseline.py        # dated Valley Line West snapshot
+python scripts/headline_findings.py  # prints the numbers under "What I found"
 python scripts/export_arcgis.py       # outputs/yeg_growth_atlas.gpkg for ArcGIS Pro
 python scripts/make_charts.py         # outputs/charts/*.png for the StoryMap
 python scripts/export_web.py          # outputs/site/: the interactive web map (docs/WEB_MAP.md)
